@@ -39,7 +39,7 @@ button{cursor:pointer;font-weight:700}
 </div>
 <div class="row"><button class="go" id="host">建立頻道（主持人）</button></div>
 <div class="row">
-<label>頻道代碼<input id="code" maxlength="6" autocapitalize="characters"></label>
+<label>頻道代碼<input id="code" placeholder="主持人免填，系統自動產生" maxlength="6" autocapitalize="characters"></label>
 <label>參與方式<select id="role"><option value="talk">雙向：收聽並發言</option><option value="listen">單向：只收聽</option></select></label>
 <button id="join">加入頻道</button>
 </div>
@@ -52,6 +52,7 @@ button{cursor:pointer;font-weight:700}
 <div class="row">
 <button class="go" id="mic">關閉麥克風</button>
 <button id="play">播放聲音</button>
+<button id="invite" hidden>複製邀請連結</button>
 <button id="save">下載逐字稿</button>
 <button id="leave">離開</button>
 </div>
@@ -96,10 +97,24 @@ async function start(host){
   }
   status("連線中…");
   peer=host?new Peer(PREFIX+code):new Peer();
-  peer.on("error",e=>status("連線錯誤："+e.type+"。請按「離開」後重試"));
+  peer.on("error",e=>{
+    if(e.type!=="peer-unavailable")return status("連線錯誤："+e.type+"。請按「離開」後重試");
+    setMic(false);myStream?.getTracks().forEach(t=>t.stop());myStream=null;
+    peer.destroy();ctx.close();
+    $("room").hidden=true;$("setup").hidden=false;$("leave").hidden=true;
+    $("host").disabled=$("join").disabled=false;
+    status("找不到頻道 "+code+"。請確認主持人的頁面仍開啟，並輸入主持人畫面上目前的代碼");
+  });
   peer.on("open",()=>{
     $("setup").hidden=true;$("room").hidden=false;
     $("title").textContent="頻道代碼："+code;
+    $("title").style.fontSize="1.8rem";
+    $("invite").hidden=!host;
+    $("invite").onclick=async()=>{
+      const link=location.href.split("#")[0]+"#"+code;
+      try{await navigator.clipboard.writeText(link);status("邀請連結已複製，請傳給參與者")}
+      catch(e){status("請手動複製邀請連結："+link)}
+    };
     $("mic").hidden=!me.talk;$("text").parentElement.hidden=!me.talk;
     status("");
     if(host){peer.on("connection",accept);roster()}
@@ -245,6 +260,11 @@ async function caption(d){
   main.textContent=item.tr;$("log").scrollTop=1e9;
 }
 
+function fillCode(){
+  const c=location.hash.slice(1).toUpperCase();
+  if(/^[A-Z2-9]{6}$/.test(c)){$("code").value=c;status("頻道代碼已自動填入，請填名稱、選語言後按「加入頻道」")}
+}
+fillCode();addEventListener("hashchange",fillCode);
 $("host").onclick=()=>start(true);
 $("join").onclick=()=>start(false);
 $("mic").onclick=()=>setMic(!micOn);
