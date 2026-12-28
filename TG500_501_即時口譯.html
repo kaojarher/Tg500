@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>TG-500/501 即時口譯導覽</title>
+<style>
+:root{--bg:#eef1f5;--card:#fff;--ink:#1d2430;--sub:#5d6778;--line:#d9dee7;--accent:#1f66d1;--bad:#c93a3a;--ok:#1c8a57;--lcd:#b9c9b4;--lcdink:#16241a}
+@media (prefers-color-scheme:dark){:root{--bg:#12161d;--card:#1c222c;--ink:#e8ecf2;--sub:#9aa5b5;--line:#2f3846;--accent:#4c8ff0}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,"Noto Sans TC","Microsoft JhengHei",sans-serif}
+header{padding:14px 16px 0;max-width:1120px;margin:auto}
+h1{font-size:1.3rem;margin:0}
+h2{font-size:1rem;margin:0 0 10px}
+header p{margin:2px 0;color:var(--sub);font-size:.9rem}
+main{max-width:1120px;margin:auto;padding:12px 16px 40px;display:grid;gap:12px;grid-template-columns:1fr}
+@media(min-width:760px){main{grid-template-columns:340px 1fr;align-items:start}}
+.col{display:grid;gap:12px;min-width:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;min-width:0}
+label{display:block;font-size:.85rem;color:var(--sub);margin:8px 0 2px}
+select,input[type=text],button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 10px;width:100%;min-height:44px}
+input[type=range]{width:100%;min-height:32px}
+button{cursor:pointer;font-weight:600}
+button:disabled,select:disabled,input:disabled{opacity:.45;cursor:not-allowed}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.live{background:var(--ok);border-color:var(--ok);color:#fff}
+button.muted{background:var(--bad);border-color:var(--bad);color:#fff}
+.row{display:flex;gap:8px;align-items:center}
+.check{display:flex;gap:8px;align-items:center;margin-top:10px;color:var(--ink);font-size:.95rem}
+.check input{width:20px;height:20px}
+.lcd{background:var(--lcd);color:var(--lcdink);border-radius:10px;padding:10px 14px;font-family:ui-monospace,Consolas,monospace}
+.lcd .top,.lcd .bot{display:flex;justify-content:space-between;font-size:.85rem;font-weight:700}
+.lcd .num{font-size:3.6rem;font-weight:800;text-align:center;line-height:1.15;letter-spacing:.1em}
+.meter{height:8px;background:#0002;border-radius:4px;overflow:hidden;margin:6px 0}
+.meter i{display:block;height:100%;width:0;background:var(--lcdink)}
+.keys{display:grid;grid-template-columns:1fr 2fr 1fr;gap:8px;margin-top:10px}
+.hint{font-size:.82rem;color:var(--sub);margin:6px 0 0}
+.status{margin:8px 0 0;font-size:.92rem;min-height:1.5em}
+.status.err{color:var(--bad)}
+ul{list-style:none;margin:0;padding:0}
+#members li{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--line);font-size:.92rem}
+#members li.talk b::after{content:" ● 發話中";color:var(--ok);font-size:.8rem}
+#captions{max-height:46vh;overflow:auto}
+#captions li{padding:8px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+#captions small{color:var(--sub);display:block}
+#captions .tr{font-size:1.15rem;font-weight:600}
+#qr{background:#fff;padding:10px;width:max-content;margin:10px auto;border-radius:8px}
+#share{font-size:.8rem;overflow-wrap:anywhere;color:var(--sub)}
+summary{cursor:pointer;font-weight:700;min-height:32px}
+[hidden]{display:none!important}
+#manual{width:min(820px,calc(100% - 16px));max-height:92vh;padding:0 18px 20px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);overflow:auto}
+#manual::backdrop{background:#0008}
+#manual .bar{position:sticky;top:0;background:var(--card);display:flex;justify-content:flex-end;gap:8px;padding:10px 0}
+#manual .bar button{width:auto}
+#manual h1{font-size:1.3rem}#manual h2{border-bottom:2px solid var(--accent);padding-bottom:4px;margin-top:24px}#manual h3{font-size:1rem;margin-bottom:0}
+#manual ul{list-style:disc;padding-left:1.4em}
+#manual .t{overflow-x:auto}#manual table{border-collapse:collapse;width:100%;font-size:.93rem}#manual th,#manual td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+@media print{
+ body.printing>:not(#manual){display:none!important}
+ body.printing{background:#fff}
+ body.printing #manual{position:static;width:auto;max-width:none;max-height:none;overflow:visible;border:0;padding:0;margin:0;background:#fff;color:#000;font-size:11pt}
+ body.printing #manual .bar{display:none}
+ #manual h2,#manual h3{break-after:avoid}#manual tr,#manual li{break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>TG-500/501 即時口譯導覽</h1>
+  <p>手機、平板、電腦開啟同一網頁，即可當發射器或接收器。請配戴耳機以免回授。</p>
+  <p><button id="manualOpen" style="width:auto">📖 使用說明</button></p>
+</header>
+<main>
+<div class="col">
+  <section class="card">
+    <div class="lcd" aria-live="polite">
+      <div class="top"><span id="lcdRole">OFF</span><span id="lcdMode">--</span><span id="lcdBatt"></span></div>
+      <div class="num" id="lcdGroup">001</div>
+      <div class="meter" title="麥克風音量"><i id="vu"></i></div>
+      <div class="bot"><span id="lcdSig">未連線</span><span id="lcdVol">VOL 80</span></div>
+    </div>
+    <div class="keys">
+      <button id="minus" aria-label="減少">−</button>
+      <button id="power" class="primary">⏻ 開機</button>
+      <button id="plus" aria-label="增加">＋</button>
+    </div>
+    <p class="hint">關機時 ＋／− 選群組，開機後調音量（同實機按鍵）。</p>
+    <p class="status" id="status" role="status"></p>
+    <button id="mute" hidden></button>
+    <button id="talk" hidden></button>
+  </section>
+
+  <section class="card">
+    <h2>配對設定</h2>
+    <label for="model">機型（角色）</label>
+    <select id="model">
+      <option value="501TP">TG-501T Plus 發射器（雙向／三向／口譯會議）</option>
+      <option value="501T">TG-501T 雙向發射器</option>
+      <option value="500T">TG-500T 單向發射器</option>
+      <option value="501R" selected>TG-501R 雙向接收器（可發話）</option>
+      <option value="500R">TG-500R 單向接收器（只聽）</option>
+    </select>
+    <label for="name">顯示名稱</label>
+    <input type="text" id="name" maxlength="20" placeholder="例：日文口譯 王小姐">
+    <label for="event">活動代碼（同場所有人相同）</label>
+    <input type="text" id="event" maxlength="12" autocapitalize="characters">
+    <label for="group">群組編號（001–999）</label>
+    <div class="row"><input type="text" id="group" inputmode="numeric" maxlength="3"><button id="scan" style="width:auto;white-space:nowrap">自動掃頻</button></div>
+    <ul id="scanList"></ul>
+    <div id="modeBox">
+      <label for="mode">通話模式（僅主機 HOS 的設定生效）</label>
+      <select id="mode"></select>
+    </div>
+  </section>
+</div>
+
+<div class="col">
+  <section class="card" id="txBox">
+    <h2>發射設定</h2>
+    <label for="channel">我發送到哪個語言頻道</label>
+    <select id="channel"></select>
+    <label for="spoken">我實際說的語言（字幕辨識用）</label>
+    <select id="spoken"></select>
+    <label for="mic">音源 1：麥克風</label>
+    <select id="mic"><option value="">系統預設</option></select>
+    <input type="range" id="micGain" min="0" max="200" value="100" aria-label="麥克風輸入音量">
+    <label for="aux">音源 2：外接音源（混音器、播放器）</label>
+    <select id="aux"><option value="">不使用</option></select>
+    <input type="range" id="auxGain" min="0" max="200" value="80" aria-label="外接音源輸入音量">
+    <label class="check"><input type="checkbox" id="asr"> 開啟 AI 語音字幕</label>
+    <p class="hint">使用瀏覽器內建語音辨識（建議 Chrome／Edge／Safari），語音可能傳到瀏覽器廠商的伺服器。</p>
+  </section>
+
+  <section class="card">
+    <h2>收聽設定</h2>
+    <label for="listen">收聽語言頻道</label>
+    <select id="listen"></select>
+    <label for="floor">原音混音量（選了口譯頻道時）</label>
+    <input type="range" id="floor" min="0" max="100" value="15">
+    <label for="vol">音量</label>
+    <input type="range" id="vol" min="0" max="100" value="80">
+    <label for="bal">左右聲道平衡（L ← → R）</label>
+    <input type="range" id="bal" min="-100" max="100" value="0">
+    <button id="unlock" hidden class="primary">點一下啟用聲音</button>
+  </section>
+
+  <section class="card">
+    <h2>即時字幕與翻譯</h2>
+    <label for="subLang">翻譯成</label>
+    <select id="subLang"></select>
+    <label class="check"><input type="checkbox" id="tts"> 朗讀字幕（AI 語音口譯）</label>
+    <p class="hint">翻譯優先用 Chrome 裝置端翻譯；不支援時會把字幕文字送到 MyMemory 免費服務（有每日額度），機密內容請勿使用。</p>
+    <ul id="captions"></ul>
+    <button id="export" style="margin-top:8px">匯出逐字稿</button>
+  </section>
+
+  <section class="card">
+    <h2>群組成員</h2>
+    <ul id="members"><li>開機後顯示</li></ul>
+  </section>
+
+  <details class="card">
+    <summary>邀請聽眾（QR Code）</summary>
+    <div id="qr"></div>
+    <div id="share"></div>
+  </details>
+</div>
+</main>
+<footer style="text-align:center;color:var(--sub);font-size:.85rem;padding:0 16px 24px">高嘉和 DEC 2026 編製</footer>
+
+<dialog id="manual" aria-labelledby="manualTitle">
+<div class="bar"><button id="manualClose" autofocus>✕ 關閉</button><button id="manualPrint">列印／另存 PDF</button></div>
+<h1 id="manualTitle">TG-500/501 即時口譯導覽　使用說明</h1>
+<p>高嘉和 DEC 2026 編製</p>
+<h2>一、使用前準備</h2><ul><li>口譯工具與使用說明都在同一個 HTML 檔內，按頁面上方「📖 使用說明」即可開啟。</li><li>手機、平板使用時，請把此 HTML 檔放到 HTTPS 網站（如公司官網、GitHub Pages）。</li><li>每台裝置需能上網；建議使用最新版 Chrome、Edge 或 Safari。</li><li>配戴耳機以免回授；第一次開機時請按「允許」使用麥克風。</li><li>使用期間保持頁面在前景、螢幕不鎖定，並接上電源或確認電量。</li></ul><h2>二、選擇機型</h2><div class="t"><table><tr><th>機型</th><th>用途</th><th>可否發話</th></tr><tr><td>TG-501T Plus</td><td>發射器／主機，可設雙向、三向、口譯會議</td><td>可</td></tr><tr><td>TG-501T</td><td>雙向發射器</td><td>可</td></tr><tr><td>TG-500T</td><td>單向發射器（主講一人）</td><td>可</td></tr><tr><td>TG-501R</td><td>雙向接收器</td><td>按鍵後可（單向模式除外）</td></tr><tr><td>TG-500R</td><td>單向接收器</td><td>否，只能收聽</td></tr></table></div><h2>三、快速開始</h2><h3>主講者（主機 HOS）</h3><ol><li>機型選擇發射器，輸入顯示名稱。</li><li>確認「活動代碼」與「群組編號」；不確定是否有人使用時按「自動掃頻」。</li><li>選擇通話模式，按「⏻ 開機」。第一台開機的發射器即為主機 HOS。</li><li>展開頁面下方「邀請聽眾」，讓聽眾掃描 QR Code。</li></ol><h3>其他講者／口譯員（SLA）</h3><ol><li>輸入與主機相同的活動代碼與群組編號。</li><li>選擇發射器機型後開機，螢幕顯示 SLA。</li></ol><h3>聽眾</h3><ol><li>掃描 QR Code（自動帶入代碼與群組，並選好 TG-501R）；不需發話者可改選 TG-500R。</li><li>按「⏻ 開機」，看到「配對完成」即可收聽。</li><li>聽不到聲音時，按「點一下啟用聲音」。</li><li>也可按「自動掃頻」列出群組 001–020 中正在使用的群組，點選加入（活動代碼須相同）。</li></ol><h2>四、通話模式</h2><div class="t"><table><tr><th>模式</th><th>同時發話名額（含主機）</th></tr><tr><td>單向</td><td>1</td></tr><tr><td>雙向</td><td>2</td></tr><tr><td>三向</td><td>3</td></tr><tr><td>口譯會議（網頁版延伸功能）</td><td>8</td></tr></table></div><ul><li>模式由主機決定，開機前設定；要更改請先關機。</li><li>501T、501T Plus 加入後即佔一個名額（靜音時也算）；501R 只在發話時佔用。</li><li>名額已滿時，新的發射器無法加入，501R 需等他人結束發話。</li><li>主機關機後群組暫停；主機重新開機，其他裝置會自動重新搜尋連線。</li></ul><h2>五、多語言同步口譯</h2><ol><li>主機機型選 TG-501T Plus，模式選「口譯會議」。</li><li>主講者：發送頻道選「原音」。</li><li>口譯員：發送頻道選自己的目標語言（如 English 口譯頻道），<b>收聽頻道選「原音」</b>，避免聽到其他口譯員。</li><li>聽眾：收聽頻道選自己的語言；「原音混音量」可調整同時聽到的現場聲音。</li><li>所選頻道暫時沒有口譯員發話時，會改播原音。</li></ol><h2>六、按鍵與螢幕</h2><div class="t"><table><tr><th>項目</th><th>說明</th></tr><tr><td>＋／−</td><td>關機時選群組；開機後調音量</td></tr><tr><td>靜音鍵</td><td>發射器開機後出現，可切換靜音／發話</td></tr><tr><td>我要發話</td><td>TG-501R 專用，按一下開始，再按一下結束</td></tr><tr><td>HOS／SLA／RX</td><td>主機／其他發射器／接收器</td></tr><tr><td>▮▮▮ n 台</td><td>群組內目前裝置數</td></tr><tr><td>橫條</td><td>自己麥克風的音量</td></tr><tr><td>左右聲道平衡</td><td>調整左右耳音量比例</td></tr><tr><td>音源 1／音源 2</td><td>麥克風與外接音源（混音器、播放器），可分別調音量</td></tr></table></div><h2>七、AI 字幕與翻譯</h2><ol><li>發射器端：選「我實際說的語言」，勾選「開啟 AI 語音字幕」。</li><li>收聽端：在「翻譯成」選擇語言；勾選「朗讀字幕」可聽合成語音。</li><li>按「匯出逐字稿」下載本次收到的字幕。</li></ol><ul><li>辨識與翻譯結果可能有誤，重要內容請以真人口譯為準。</li><li>語音與文字可能傳送到第三方服務；免費翻譯服務有每日額度。</li><li>TG-501R 發話不會產生字幕。</li></ul><h2>八、常見問題</h2><div class="t"><table><tr><th>狀況</th><th>處理方式</th></tr><tr><td>一直顯示「搜尋群組中」</td><td>確認活動代碼、群組一致且主機已開機；改用另一個網路（如手機行動網路）再試</td></tr><tr><td>配對完成但沒有聲音</td><td>檢查音量、收聽頻道、講者是否靜音；按「啟用聲音」</td></tr><tr><td>無法使用麥克風</td><td>確認網址為 HTTPS，並在瀏覽器網站設定中允許麥克風</td></tr><tr><td>顯示「發話名額已滿」</td><td>請他人結束發話，或由主機關機改用名額較多的模式</td></tr><tr><td>發射器開機後是 SLA 而非 HOS</td><td>該群組已有主機；如非自己的活動，請關機後自動掃頻</td></tr><tr><td>回授、嘯叫</td><td>配戴耳機，裝置之間保持距離</td></tr></table></div><h2>九、注意事項</h2><ul><li>知道活動代碼與群組編號的人都能加入收聽，機密會議不建議使用。</li><li>大型場次請先以實際人數與場地網路彩排；人數多時發話端的上傳頻寬會不足。</li><li>本工具為網路版，不能與 TG-500/501 實體無線設備互通。</li></ul><p style="text-align:right;color:var(--sub)">高嘉和 DEC 2026 編製</p>
+</dialog>
+
+<!-- 開源函式庫：PeerJS (MIT)、QRCode.js (MIT) -->
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+// 自架訊號伺服器 (PeerServer) 時，改成 {host:'你的網域',port:443,path:'/',secure:true}
+const PEER_OPTIONS = window.PEER_OPTIONS || {};
+const LANGS = [['zh-TW','中文'],['en-US','English'],['ja-JP','日本語'],['ko-KR','한국어'],['es-ES','Español'],['fr-FR','Français'],['de-DE','Deutsch'],['th-TH','ไทย'],['vi-VN','Tiếng Việt'],['id-ID','Bahasa Indonesia']];
+const MODES = {'1':['單向',1],'2':['雙向',2],'3':['三向',3],'C':['口譯會議（最多 8 位發話）',8]};
+const MODEL_MODES = {'501TP':['2','3','C'],'501T':['2'],'500T':['1']};
+const isTx = m => m.endsWith('T') || m === '501TP';
+const langName = c => c === 'floor' ? '原音' : (LANGS.find(l => l[0] === c) || [,'?'])[1];
+
+/* ---------- 狀態 ---------- */
+let S = null;               // 開機後的工作階段；關機為 null
+let ctx, outGain, panner, sendDest, micAnalyser, micNode, auxNode, micStream, auxStream;
+const transcript = [];
+
+/* ---------- 表單 ---------- */
+function fill(sel, list){ for (const [v,t] of list) sel.add(new Option(t, v)); }
+fill($('channel'), [['floor','原音（主講／現場）'], ...LANGS.map(([v,t]) => [v, t + ' 口譯頻道'])]);
+fill($('spoken'), LANGS);
+fill($('listen'), [['all','全部（雙向對話用）'], ['floor','原音'], ...LANGS.map(([v,t]) => [v, t + ' 口譯頻道'])]);
+fill($('subLang'), [['','不翻譯（顯示原文）'], ...LANGS]);
+$('listen').value = 'all';
+
+const SAVE = ['model','name','event','group','mode','channel','spoken','listen','floor','vol','bal','subLang','micGain','auxGain'];
+let saved = {};
+try { saved = JSON.parse(localStorage.getItem('tg501') || '{}'); } catch {}
+const hash = new URLSearchParams(location.hash.slice(1));
+for (const k of SAVE) if (k !== 'mode' && saved[k] != null) $(k).value = saved[k];
+if (hash.get('e')) $('event').value = hash.get('e');
+if (hash.get('g')) $('group').value = hash.get('g');
+if (hash.get('r')) $('model').value = '501R';
+if (!$('event').value) $('event').value = Array.from(crypto.getRandomValues(new Uint8Array(6)), n => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[n % 31]).join('');
+if (!$('group').value) $('group').value = '001';
+
+function cleanIds(){
+  $('event').value = $('event').value.toUpperCase().replace(/[^A-Z0-9]/g,'') || 'DEMO';
+  const n = Math.min(999, Math.max(1, parseInt($('group').value,10) || 1));
+  $('group').value = String(n).padStart(3,'0');
+}
+function save(){
+  const o = {}; for (const k of SAVE) o[k] = $(k).value;
+  try { localStorage.setItem('tg501', JSON.stringify(o)); } catch {}
+}
+function refreshModes(){
+  const list = MODEL_MODES[$('model').value];
+  $('modeBox').hidden = !list; $('txBox').hidden = !list;
+  if (!list) return;
+  const keep = $('mode').value || saved.mode;
+  $('mode').length = 0;
+  fill($('mode'), list.map(k => [k, MODES[k][0]]));
+  if (list.includes(keep)) $('mode').value = keep;
+}
+function renderShare(){
+  const url = location.href.split('#')[0] + '#' + new URLSearchParams({e:$('event').value, g:$('group').value, r:'rx'});
+  $('share').textContent = location.protocol === 'file:'
+    ? '目前是本機檔案，手機無法掃碼開啟。請把此 HTML 放到 HTTPS 網站（如 GitHub Pages、公司官網）後再分享。' : url;
+  $('qr').textContent = '';
+  $('qr').hidden = location.protocol === 'file:' || !window.QRCode;
+  if (!$('qr').hidden) new QRCode($('qr'), {text:url, width:180, height:180});
+}
+function lock(on){ for (const k of ['model','name','event','group','mode','scan']) $(k).disabled = on; }
+
+/* ---------- 顯示 ---------- */
+function status(msg, err){ $('status').textContent = msg; $('status').className = 'status' + (err ? ' err' : ''); }
+function me(){ return S && S.roster.find(m => m.id === S.peer.id); }
+function canSpeak(){ const m = me(); return !!m && (isTx(S.model) || m.talking) && !S.muted; }
+
+function render(){
+  $('lcdGroup').textContent = $('group').value;
+  $('lcdVol').textContent = 'VOL ' + $('vol').value;
+  $('lcdRole').textContent = !S ? 'OFF' : S.isHost ? 'HOS' : isTx(S.model) ? 'SLA' : 'RX';
+  $('lcdMode').textContent = !S || !S.roster.length ? '--' : MODES[S.mode][0].slice(0,4);
+  $('lcdSig').textContent = !S ? '未連線' : S.roster.length ? `▮▮▮ ${S.roster.length} 台` : '搜尋中…';
+  $('power').textContent = S ? '⏻ 關機' : '⏻ 開機';
+  const tx = S && isTx(S.model);
+  $('mute').hidden = !tx;
+  $('mute').textContent = S && S.muted ? '🔇 已靜音（點此開麥）' : '🎙 發話中（點此靜音）';
+  $('mute').className = S && S.muted ? 'muted' : 'live';
+  const rx = S && S.model === '501R';
+  $('talk').hidden = !rx;
+  if (rx){
+    const m = me(), on = !!(m && m.talking);
+    $('talk').textContent = on ? '🎙 發話中（點此結束）' : S.mode === '1' && m ? '單向模式，無法發話' : '🎙 我要發話';
+    $('talk').className = on ? 'live' : '';
+    $('talk').disabled = !m || S.mode === '1';
+  }
+  const ul = $('members'); ul.textContent = '';
+  for (const m of (S ? S.roster : [])){
+    const li = document.createElement('li'), a = document.createElement('b'), b = document.createElement('span');
+    a.textContent = `${m.role} ${m.name}${m.id === S.peer.id ? '（我）' : ''}`;
+    b.textContent = isTx(m.model) || m.talking ? `${langName(m.channel)}${m.muted ? ' 🔇' : ''}` : '收聽';
+    if (m.talking || (isTx(m.model) && !m.muted)) li.className = 'talk';
+    li.append(a,b); ul.append(li);
+  }
+  if (!ul.children.length) ul.innerHTML = '<li>開機後顯示</li>';
+}
+
+/* ---------- 音訊 ---------- */
+async function initAudio(){
+  if (!ctx){
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    outGain = ctx.createGain();
+    panner = ctx.createStereoPanner ? ctx.createStereoPanner() : ctx.createGain();
+    outGain.connect(panner).connect(ctx.destination);
+    sendDest = ctx.createMediaStreamDestination();
+    micAnalyser = ctx.createAnalyser(); micAnalyser.fftSize = 512;
+  }
+  ctx.resume().catch(()=>{});
+  applyOutput();
+}
+function applyOutput(){
+  if (!ctx) return;
+  outGain.gain.value = $('vol').value / 80;
+  if (panner.pan) panner.pan.value = $('bal').value / 100;
+  if (micNode) micNode.gain.value = $('micGain').value / 100;
+  if (auxNode) auxNode.gain.value = $('auxGain').value / 100;
+}
+function closeInputs(){
+  for (const s of [micStream, auxStream]) s && s.getTracks().forEach(t => t.stop());
+  micNode && micNode.disconnect(); auxNode && auxNode.disconnect();
+  micStream = auxStream = micNode = auxNode = null;
+}
+async function openInputs(){
+  if (!navigator.mediaDevices) throw new Error('麥克風需要 HTTPS 網址');
+  closeInputs();
+  const open = async (id, clean) => navigator.mediaDevices.getUserMedia({audio:{
+    deviceId: id ? {exact:id} : undefined, echoCancellation:clean, noiseSuppression:clean, autoGainControl:clean }});
+  micStream = await open($('mic').value, true);
+  micNode = ctx.createGain(); ctx.createMediaStreamSource(micStream).connect(micNode);
+  micNode.connect(sendDest); micNode.connect(micAnalyser);
+  if ($('aux').value){
+    auxStream = await open($('aux').value, false);
+    auxNode = ctx.createGain(); ctx.createMediaStreamSource(auxStream).connect(auxNode);
+    auxNode.connect(sendDest);
+  }
+  applyOutput();
+  const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput' && d.deviceId && d.deviceId !== 'default');
+  for (const [sel, first] of [[$('mic'),'系統預設'], [$('aux'),'不使用']]){
+    const keep = sel.value; sel.length = 0; sel.add(new Option(first,''));
+    devs.forEach((d,i) => sel.add(new Option(d.label || '音源 ' + (i+1), d.deviceId)));
+    sel.value = keep;
+  }
+}
+function applyMute(){
+  const on = canSpeak();
+  sendDest && sendDest.stream.getAudioTracks().forEach(t => t.enabled = on);
+  syncASR();
+}
+/* 依收聽頻道決定每一路聲音的音量 */
+function mix(){
+  if (!S) return;
+  const want = $('listen').value;
+  const talkers = S.roster.filter(m => m.id !== S.peer.id && (isTx(m.model) || m.talking) && !m.muted);
+  const hasWanted = talkers.some(m => m.channel === want);
+  for (const [id, r] of S.remote){
+    const m = talkers.find(t => t.id === id);   // 不在名單或無發話權者一律靜音
+    let g = 0;
+    if (m) g = want === 'all' || m.channel === want || !hasWanted && m.channel === 'floor' ? 1
+             : m.channel === 'floor' ? $('floor').value / 100 : 0;
+    r.gain.gain.value = g;
+  }
+}
+function addRemote(id, stream){
+  dropRemote(id);
+  const el = new Audio(); el.muted = true; el.srcObject = stream; el.play().catch(()=>{});  // Chrome 需要此元件才會送資料進 WebAudio
+  const src = ctx.createMediaStreamSource(stream), gain = ctx.createGain();
+  gain.gain.value = 0; src.connect(gain).connect(outGain);
+  S.remote.set(id, {el, src, gain}); mix();
+}
+function dropRemote(id){
+  const r = S && S.remote.get(id); if (!r) return;
+  r.src.disconnect(); r.gain.disconnect(); r.el.srcObject = null; S.remote.delete(id);
+}
+
+/* ---------- 連線 ---------- */
+const hostId = g => `etg501-${$('event').value}-${g}`;
+function newPeer(id){
+  return new Promise((res, rej) => {
+    const p = id ? new Peer(id, PEER_OPTIONS) : new Peer(PEER_OPTIONS);
+    const t = setTimeout(() => { p.destroy(); rej({type:'timeout'}); }, 12000);
+    const fail = e => { clearTimeout(t); p.destroy(); rej(e); };
+    p.once('open', () => { clearTimeout(t); p.off('error', fail); p.on('error', () => {}); res(p); });
+    p.once('error', fail);
+  });
+}
+
+async function powerOn(){
+  if (!window.Peer) return status('無法載入 PeerJS，請確認網路連線。', true);
+  cleanIds(); save(); renderShare();
+  const model = $('model').value;
+  const s = S = {model, isHost:false, peer:null, host:null, mode:'1', roster:[], muted:false,
+                 conns:new Map(), out:new Map(), remote:new Map(), seen:0, sending:isTx(model)};
+  lock(true); status('開機中…'); render();
+  try {
+    await initAudio();
+    if (s.sending) await openInputs();
+    if (S !== s) return closeInputs();
+    // 第一台開機的發射器成為 HOS，之後的成為 SLA
+    if (isTx(model)){
+      try { s.peer = await newPeer(hostId($('group').value)); s.isHost = true; }
+      catch (e){ if (e.type !== 'unavailable-id') throw e; }
+    }
+    if (!s.peer) s.peer = await newPeer();
+    if (S !== s) return s.peer.destroy();
+    s.peer.on('call', call => {
+      call.answer();
+      call.on('stream', st => S === s && addRemote(call.peer, st));
+    });
+    s.peer.on('disconnected', () => S === s && !s.peer.destroyed && s.peer.reconnect());
+    s.peer.on('error', e => { if (S === s && e.type !== 'peer-unavailable') status('連線問題：' + e.type, true); });
+    if (s.isHost){
+      s.mode = $('mode').value;
+      s.roster = [selfEntry('HOS')];
+      s.peer.on('connection', onMember);
+      status('已開機，你是主機 (HOS)。');
+      broadcast();
+    } else join();
+    s.timer = setInterval(tick, 3000);
+    navigator.wakeLock && navigator.wakeLock.request('screen').then(w => S === s ? s.wake = w : w.release()).catch(()=>{});
+    $('unlock').hidden = ctx.state === 'running';
+    render(); applyMute();
+  } catch (e){
+    if (S !== s) return;
+    powerOff();
+    status(e.name === 'NotAllowedError' ? '請允許使用麥克風後再開機。' : '開機失敗：' + (e.message || e.type || e), true);
+  }
+}
+function powerOff(){
+  if (!S) return;
+  const s = S;
+  stopASR();
+  clearInterval(s.timer);
+  for (const id of [...s.remote.keys()]) dropRemote(id);
+  S = null;
+  s.peer && s.peer.destroy();
+  s.wake && s.wake.release();
+  closeInputs();
+  speechSynthesis && speechSynthesis.cancel();
+  lock(false); status('已關機。'); render();
+}
+function selfEntry(role){
+  return {id:S.peer.id, role, model:S.model, name:$('name').value || 'TG-' + S.model, channel:isTx(S.model) ? $('channel').value : 'floor',
+          muted:S.muted, talking:false};
+}
+const str = (v, n) => String(v == null ? '' : v).slice(0, n);
+const validChannel = c => c === 'floor' || LANGS.some(l => l[0] === c) ? c : 'floor';
+
+/* 主機端 */
+function onMember(conn){
+  const s = S;
+  if (conn.metadata && conn.metadata.probe){
+    conn.on('open', () => { conn.send({t:'info', mode:s.mode, n:s.roster.length}); setTimeout(() => conn.close(), 1000); });
+    return;
+  }
+  conn.on('data', d => {
+    if (S !== s || !d) return;
+    const m = s.roster.find(x => x.id === conn.peer);
+    if (d.t === 'hello' && !m){
+      const model = ['501TP','501T','500T','501R','500R'].includes(d.model) ? d.model : '500R';
+      if (isTx(model) && (s.mode === '1' || slotsUsed() >= MODES[s.mode][1])){
+        conn.send({t:'reject', why: s.mode === '1' ? '此群組為單向模式，只能有一台發射器。' : '發話名額已滿。'});
+        return;
+      }
+      conn.last = Date.now(); s.conns.set(conn.peer, conn);
+      s.roster.push({id:conn.peer, model, role:isTx(model) ? 'SLA' : 'RX', name:str(d.name,20),
+                     channel:isTx(model) ? validChannel(d.channel) : 'floor', muted:!!d.muted, talking:false});
+      return broadcast();
+    }
+    if (!m) return;
+    conn.last = Date.now();
+    if (d.t === 'update'){ m.channel = isTx(m.model) ? validChannel(d.channel) : 'floor'; m.muted = !!d.muted; m.name = str(d.name,20); broadcast(); }
+    else if (d.t === 'talk') grantTalk(m, !!d.on, conn);
+    else if (d.t === 'caption' && (isTx(m.model) || m.talking) && !m.muted) relayCaption(m, d);
+    else if (d.t === 'bye') dropMember(conn.peer);
+  });
+  conn.on('close', () => S === s && s.conns.get(conn.peer) === conn && dropMember(conn.peer));
+}
+const slotsUsed = () => S.roster.filter(m => isTx(m.model) || m.talking).length;
+function grantTalk(m, on, conn){
+  if (on && !m.talking){
+    if (m.model !== '501R' || S.mode === '1') return;
+    if (slotsUsed() >= MODES[S.mode][1]) return conn.send({t:'full'});
+  }
+  m.talking = on; broadcast();
+}
+function dropMember(id){
+  const c = S.conns.get(id); S.conns.delete(id); c && c.close();
+  S.roster = S.roster.filter(m => m.id !== id); broadcast();
+}
+function send(c, msg){ if (c && c.open) c.send(msg); }
+function broadcast(){
+  for (const c of S.conns.values()) send(c, {t:'roster', mode:S.mode, roster:S.roster});
+  onRoster();
+}
+function relayCaption(m, d){
+  const msg = {t:'caption', from:m.id, name:m.name, src:LANGS.some(l => l[0] === d.src) ? d.src : 'zh-TW', text:str(d.text,500)};
+  for (const c of S.conns.values()) send(c, msg);
+  showCaption(msg);
+}
+
+/* 成員端 */
+function join(){
+  const s = S;
+  if (s.host) s.host.close();
+  const c = s.host = s.peer.connect(hostId($('group').value), {reliable:true});
+  s.seen = Date.now();
+  status('搜尋群組中…（等待主機開機）');
+  c.on('open', () => send(c, {t:'hello', model:s.model, name:$('name').value || 'TG-' + s.model, channel:isTx(s.model) ? $('channel').value : 'floor', muted:s.muted}));
+  c.on('data', d => {
+    if (S !== s || s.host !== c || !d) return;
+    s.seen = Date.now();
+    if (d.t === 'roster' && Array.isArray(d.roster)){
+      const first = !s.roster.length;
+      s.roster = d.roster; s.mode = MODES[d.mode] ? d.mode : '1';
+      if (first) status(`配對完成（${isTx(s.model) ? 'SLA' : '接收'}）。`);
+      onRoster();
+    } else if (d.t === 'caption') showCaption(d);
+    else if (d.t === 'reject'){ const why = str(d.why,80); powerOff(); status(why, true); }
+    else if (d.t === 'full') status('發話名額已滿，請稍後再試。', true);
+  });
+  c.on('close', () => { if (S === s && s.host === c) lost(); });
+}
+function lost(){
+  S.host = null; S.roster = []; status('與主機失去連線，重新搜尋中…', true); onRoster();
+}
+function tick(){
+  if (!S) return;
+  if (S.isHost){
+    for (const [id,c] of S.conns) if (Date.now() - c.last > 20000) dropMember(id);
+    broadcast();   // 兼作心跳
+  } else if (S.host && S.host.open){
+    send(S.host, {t:'ping'});
+    if (Date.now() - S.seen > 20000){ S.host.close(); lost(); }
+  } else if (!S.host || Date.now() - S.seen > 8000){
+    if (S.roster.length) lost();
+    join();
+  }
+}
+/* 每位發話者直接把聲音送給群組內其他裝置 */
+function syncCalls(){
+  const ids = new Set(S.roster.map(m => m.id)); ids.delete(S.peer.id);
+  for (const [id,c] of S.out) if (!ids.has(id)){ S.out.delete(id); c.close(); }
+  for (const id of [...S.remote.keys()]) if (!ids.has(id)) dropRemote(id);
+  if (!S.sending || !me()) return;
+  for (const id of ids){
+    const old = S.out.get(id);
+    const state = old && old.peerConnection && old.peerConnection.connectionState;
+    if (old && state !== 'failed' && state !== 'closed') continue;
+    old && old.close();
+    const call = S.peer.call(id, sendDest.stream);
+    if (call) S.out.set(id, call);
+  }
+}
+function onRoster(){ syncCalls(); applyMute(); mix(); render(); }
+function sendUpdate(){
+  if (!S) return;
+  if (S.isHost){
+    const m = me(); Object.assign(m, {channel:$('channel').value, muted:S.muted}); broadcast();
+  } else {
+    send(S.host, {t:'update', channel:isTx(S.model) ? $('channel').value : 'floor', muted:S.muted, name:$('name').value || 'TG-' + S.model});
+    const m = me(); if (m) m.muted = S.muted;
+    applyMute(); render();
+  }
+}
+
+/* ---------- 掃頻 ---------- */
+async function scan(){
+  if (!window.Peer) return status('無法載入 PeerJS，請確認網路連線。', true);
+  cleanIds(); $('scan').disabled = $('power').disabled = true; $('scanList').textContent = '';
+  status('自動掃頻中…');
+  try {
+    if (isTx($('model').value)){          // 發射器：找第一個沒人用的群組
+      let g = +$('group').value;
+      for (let i = 0; i < 30; i++, g = g % 999 + 1){
+        const code = String(g).padStart(3,'0');
+        try { (await newPeer(hostId(code))).destroy(); $('group').value = code; status(`群組 ${code} 可使用，請開機。`); break; }
+        catch (e){ if (e.type !== 'unavailable-id') throw e; }
+        if (i === 29) status('附近群組都在使用中。', true);
+      }
+    } else {                              // 接收器：找正在發射的群組 001–020
+      const p = await newPeer(), found = [];
+      p.on('error', () => {});
+      for (let i = 1; i <= 20; i++){
+        const code = String(i).padStart(3,'0');
+        const c = p.connect(hostId(code), {metadata:{probe:true}});
+        c.on('data', d => d && d.t === 'info' && found.push([code, d]));
+      }
+      await new Promise(r => setTimeout(r, 4000));
+      p.destroy();
+      for (const [code, d] of found.sort()){
+        const b = document.createElement('button');
+        b.textContent = `群組 ${code}｜${(MODES[d.mode] || MODES['1'])[0].slice(0,4)}｜${+d.n} 台`;
+        b.onclick = () => { $('group').value = code; $('scanList').textContent = ''; save(); renderShare(); render(); powerOn(); };
+        $('scanList').append(b);
+      }
+      status(found.length ? '點選要加入的群組。' : '群組 001–020 目前沒有發射器。', !found.length);
+    }
+  } catch (e){ status('掃頻失敗：' + (e.type || e.message), true); }
+  $('scan').disabled = !!S; $('power').disabled = false; save(); renderShare(); render();
+}
+
+/* ---------- 語音辨識 ---------- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null;
+function stopASR(){ if (rec){ const r = rec; rec = null; r.onend = null; r.abort(); } }
+function syncASR(){
+  const want = S && $('asr').checked && canSpeak();
+  if (!want) return stopASR();
+  if (rec) return;
+  if (!SR){ $('asr').checked = false; return status('此瀏覽器不支援語音辨識，聲音傳輸不受影響。', true); }
+  const r = rec = new SR();
+  r.lang = $('spoken').value; r.continuous = true; r.interimResults = false;
+  r.onresult = e => {
+    for (let i = e.resultIndex; i < e.results.length; i++){
+      const text = e.results[i][0].transcript.trim();
+      if (!e.results[i].isFinal || !text || !canSpeak()) continue;
+      const d = {t:'caption', src:r.lang, text};
+      if (S.isHost) relayCaption(me(), d); else send(S.host, d);
+    }
+  };
+  r.onerror = e => {
+    if (['not-allowed','service-not-allowed','language-not-supported','audio-capture'].includes(e.error)){
+      $('asr').checked = false; status('字幕辨識無法使用：' + e.error, true); stopASR();
+    }
+  };
+  r.onend = () => { if (rec === r){ rec = null; setTimeout(syncASR, 500); } };
+  try { r.start(); } catch { rec = null; }
+}
+
+/* ---------- 翻譯與字幕 ---------- */
+const translators = new Map();
+async function translate(text, from, to){
+  const a = from.slice(0,2), b = to.slice(0,2);
+  if (!to || a === b) return '';
+  const tag = c => c.startsWith('zh') ? 'zh-Hant' : c.slice(0,2);
+  if ('Translator' in self){
+    try {
+      const key = tag(from) + '>' + tag(to);
+      if (!translators.has(key)) translators.set(key, Translator.create({sourceLanguage:tag(from), targetLanguage:tag(to)}));
+      return await (await translators.get(key)).translate(text);
+    } catch { translators.delete(tag(from) + '>' + tag(to)); }
+  }
+  const code = c => c.startsWith('zh') ? 'zh-TW' : c.slice(0,2);
+  const res = await fetch('https://api.mymemory.translated.net/get?' + new URLSearchParams({q:text, langpair:code(from) + '|' + code(to)}));
+  const j = await res.json();
+  if (+j.responseStatus !== 200) throw new Error('quota');
+  return j.responseData.translatedText;
+}
+async function showCaption(d){
+  if (!S) return;
+  const text = str(d.text,500), src = LANGS.some(l => l[0] === d.src) ? d.src : 'zh-TW', mine = d.from === S.peer.id;
+  const li = document.createElement('li'), head = document.createElement('small'), tr = document.createElement('div'), orig = document.createElement('small');
+  head.textContent = `${new Date().toLocaleTimeString()} ${str(d.name,20)}（${langName(src)}）`;
+  tr.className = 'tr'; tr.textContent = text;
+  li.append(head, tr, orig); $('captions').prepend(li);
+  while ($('captions').children.length > 100) $('captions').lastChild.remove();
+  const row = {head:head.textContent, text, out:''}; transcript.push(row);
+  const to = $('subLang').value;
+  let out = '';
+  try { out = await translate(text, src, to); }
+  catch { orig.textContent = '（翻譯服務暫時無法使用，顯示原文）'; }
+  if (out){ tr.textContent = out; orig.textContent = text; row.out = out; }
+  if ($('tts').checked && !mine && S && window.speechSynthesis){
+    const u = new SpeechSynthesisUtterance(out || text);
+    u.lang = out ? to : src; u.volume = Math.min(1, $('vol').value / 100);
+    speechSynthesis.speak(u);
+  }
+}
+
+/* ---------- 事件 ---------- */
+$('manualOpen').onclick = () => { $('manual').showModal(); $('manual').scrollTop = 0; };
+$('manualClose').onclick = () => $('manual').close();
+$('manualPrint').onclick = () => print();
+addEventListener('beforeprint', () => document.body.classList.toggle('printing', $('manual').open));
+addEventListener('afterprint', () => document.body.classList.remove('printing'));
+$('power').onclick = () => S ? powerOff() : powerOn();
+for (const [id, dir] of [['minus',-1], ['plus',1]]) $(id).onclick = () => {
+  if (S){ $('vol').value = +$('vol').value + dir * 10; applyOutput(); }
+  else { cleanIds(); $('group').value = (+$('group').value - 1 + dir + 999) % 999 + 1; cleanIds(); renderShare(); }
+  save(); render();
+};
+$('mute').onclick = () => { S.muted = !S.muted; applyMute(); sendUpdate(); render(); };
+$('talk').onclick = async () => {
+  const s = S, m = me(); if (!m) return;
+  if (m.talking) return send(s.host, {t:'talk', on:false});
+  try { if (!micStream) await openInputs(); }
+  catch { return status('需要麥克風權限才能發話。', true); }
+  if (S !== s) return closeInputs();
+  s.sending = true; syncCalls(); send(s.host, {t:'talk', on:true});
+};
+$('model').onchange = () => { refreshModes(); save(); render(); };
+$('scan').onclick = scan;
+for (const k of ['event','group']) $(k).onchange = () => { cleanIds(); save(); renderShare(); render(); };
+for (const k of ['name','mode','spoken','subLang']) $(k).addEventListener('change', save);
+$('spoken').addEventListener('change', () => { stopASR(); syncASR(); });
+$('channel').onchange = () => {
+  if ($('channel').value !== 'floor'){ $('spoken').value = $('channel').value; stopASR(); }
+  save(); sendUpdate(); syncASR();
+};
+for (const k of ['vol','bal','floor','micGain','auxGain','listen']) $(k).addEventListener('input', () => { applyOutput(); mix(); save(); render(); });
+for (const k of ['mic','aux']) $(k).onchange = () => {
+  if (S && micStream) openInputs().catch(e => status('無法開啟音源：' + e.name, true));
+};
+$('asr').onchange = syncASR;
+$('unlock').onclick = () => ctx.resume().then(() => $('unlock').hidden = true);
+$('export').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([transcript.map(r => `${r.head}\n${r.text}${r.out ? '\n→ ' + r.out : ''}\n`).join('\n') || '（尚無字幕）'], {type:'text/plain;charset=utf-8'}));
+  a.download = 'transcript.txt'; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+};
+addEventListener('pagehide', () => { if (S && !S.isHost) send(S.host, {t:'bye'}); powerOff(); });
+navigator.getBattery && navigator.getBattery().then(b => {
+  const f = () => $('lcdBatt').textContent = '🔋' + Math.round(b.level * 100) + '%';
+  f(); b.onlevelchange = f;
+});
+const samples = new Uint8Array(512);
+setInterval(() => {
+  let v = 0;
+  if (S && canSpeak() && micAnalyser){
+    micAnalyser.getByteTimeDomainData(samples);
+    for (const x of samples) v = Math.max(v, Math.abs(x - 128));
+  }
+  $('vu').style.width = Math.min(100, v * 1.5) + '%';
+}, 100);
+
+cleanIds(); refreshModes(); renderShare(); render();
+</script>
+</body>
+</html>
