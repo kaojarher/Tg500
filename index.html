@@ -139,6 +139,13 @@ summary{cursor:pointer;font-weight:700;min-height:32px}
     <p class="hint">使用瀏覽器內建語音辨識（建議 Chrome／Edge／Safari），語音可能傳到瀏覽器廠商的伺服器。</p>
     <label class="check"><input type="checkbox" id="capOnly"> 只傳字幕，不傳我的聲音（手機辨識不到文字時勾選）</label>
     <p class="status" id="asrState" role="status"></p>
+    <details>
+      <summary>🩺 沒有字幕？語音辨識自我測試</summary>
+      <p class="hint">按下後請立刻說一句話，約 10 秒出結果。</p>
+      <button id="test1">測試 1：只做語音辨識</button>
+      <button id="test2" style="margin-top:8px">測試 2：收音同時辨識</button>
+      <pre id="diag" style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:.8rem"></pre>
+    </details>
     <label for="manualText">手動輸入字幕（語音辨識不能用時）</label>
     <div class="row"><input type="text" id="manualText" maxlength="500" placeholder="輸入文字後按送出"><button id="sendText" style="width:auto;white-space:nowrap">送出</button></div>
   </section>
@@ -659,11 +666,11 @@ async function scan(){
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 $('asr').checked = !!SR && !LEGACY;
 let quiet = 0;   // 有聲音卻沒有辨識結果的累計時間 (0.1 秒)
-let rec = null;
+let rec = null, testing = false;
 function asrState(msg, err){ $('asrState').textContent = msg; $('asrState').className = 'status' + (err ? ' err' : ''); }
 function stopASR(){ if (rec){ const r = rec; rec = null; r.onend = null; r.abort(); } }
 function syncASR(){
-  const want = S && $('asr').checked && canSpeak();
+  const want = !testing && S && $('asr').checked && canSpeak();
   if (!want) return stopASR();
   if (rec) return;
   if (!SR){ $('asr').checked = false; sendUpdate(); return asrState('此裝置不支援語音辨識。請改用電腦或較新手機的 Chrome／Safari 當講者，或手動輸入字幕。', true); }
@@ -784,6 +791,49 @@ $('capOnly').onchange = async () => {
   if (S){ syncCalls(); applyMute(); }
   $('asr').onchange();
 };
+/* 自我測試：逐一記錄辨識事件，判斷卡在哪一步 */
+function selfTest(withMic){
+  if (testing) return;
+  const log = [], t0 = Date.now(), seen = {};
+  let mic = null, r = null;
+  const add = x => { log.push(((Date.now() - t0) / 1000).toFixed(1) + 's ' + x); $('diag').textContent = log.join('\n'); };
+  testing = true; stopASR(); $('test1').disabled = $('test2').disabled = true;
+  add(withMic ? '測試 2：收音同時辨識' : '測試 1：只做語音辨識');
+  add('裝置：' + navigator.userAgent);
+  add('網址：' + location.protocol + '　安全環境：' + window.isSecureContext);
+  add('語音辨識功能：' + (SR ? '有' : '無') + '　語言：' + $('spoken').value + (LEGACY ? '　舊版 iOS 相容模式' : ''));
+  const done = verdict => {
+    add('結論：' + verdict);
+    if (r){ r.onend = r.onerror = r.onresult = null; r.abort(); }
+    mic && mic.getTracks().forEach(t => t.stop());
+    testing = false; $('test1').disabled = $('test2').disabled = false;
+    (S && S.sending && !$('capOnly').checked ? openInputs().then(() => { syncCalls(); applyMute(); }) : Promise.resolve().then(syncASR))
+      .catch(() => status('麥克風重新開啟失敗，請關機再開機。', true));
+  };
+  if (!SR) return done('這個瀏覽器不支援語音辨識，請換電腦版 Chrome／Edge。');
+  if (!withMic) closeInputs();   // 放開麥克風
+  try {
+    // start() 必須直接在按鍵事件中呼叫（Safari 的要求）
+    r = new SR(); r.lang = $('spoken').value; r.interimResults = true; r.continuous = true;
+    for (const ev of ['start','audiostart','soundstart','speechstart','nomatch','end'])
+      r['on' + ev] = () => { seen[ev] = true; add('事件 ' + ev); };
+    r.onerror = e => { seen.error = e.error; add('錯誤 ' + e.error + ' ' + (e.message || '')); };
+    r.onresult = e => { seen.result = true; add('辨識到：' + e.results[e.results.length - 1][0].transcript); };
+    r.start();
+  } catch (e){ return done('無法啟動：' + e.message); }
+  if (withMic) navigator.mediaDevices.getUserMedia({audio:true}).then(m => { if (testing){ mic = m; add('麥克風已開啟'); } else m.getTracks().forEach(t => t.stop()); })
+    .catch(e => add('麥克風錯誤 ' + e.name));
+  setTimeout(() => done(
+    seen.result ? (withMic ? '收音和辨識可以同時使用。' : '語音辨識正常。請再按測試 2。')
+    : seen.error === 'not-allowed' || seen.error === 'service-not-allowed' ? '權限或系統服務被拒。請允許麥克風；iPhone 另需開啟 Siri 與聽寫。'
+    : seen.error === 'network' ? '連不到辨識服務，請換網路或換 Chrome／Edge。'
+    : seen.error === 'audio-capture' ? '辨識取不到麥克風。'
+    : !seen.start ? '辨識沒有啟動，這個瀏覽器可能無法使用。'
+    : !seen.speechstart ? '沒有偵測到語音，請確認系統預設麥克風。'
+    : '有聽到聲音但沒有文字，請確認語言設定或換瀏覽器。'), 10000);
+}
+$('test1').onclick = () => selfTest(false);
+$('test2').onclick = () => selfTest(true);
 function sendText(){
   const text = $('manualText').value.trim(), m = me();
   if (!text) return;
