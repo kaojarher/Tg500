@@ -214,8 +214,13 @@ function setMic(on){
   if(rec)return;
   const r=rec=new SR();
   r.lang=me.speak;r.continuous=true;r.interimResults=true;
-  r.onaudiostart=()=>status("字幕聆聽中，請說話");
+  let stage="辨識沒有啟動",got=false;
+  r.onstart=()=>{if(!got)stage="辨識已啟動，但沒有收到聲音"};
+  r.onaudiostart=()=>{if(!got)stage="收到聲音，但沒有偵測到語音";status("字幕聆聽中，請說話")};
+  r.onspeechstart=()=>{if(!got)stage="偵測到語音，但沒有傳回文字";status("偵測到語音，辨識中…")};
+  setTimeout(()=>{if(rec===r&&!got)status("診斷："+stage+"。可按麥克風鈕關閉再開啟，或打字測試字幕板")},12000);
   r.onresult=e=>{
+    got=true;
     let temp="";
     for(let i=e.resultIndex;i<e.results.length;i++){
       const t=e.results[i][0].transcript;
