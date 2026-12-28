@@ -1,907 +1,237 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>TG-500/501 即時口譯導覽</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>掃頻配對系統</title>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <style>
-:root{--bg:#eef1f5;--card:#fff;--ink:#1d2430;--sub:#5d6778;--line:#d9dee7;--accent:#1f66d1;--bad:#c93a3a;--ok:#1c8a57;--lcd:#b9c9b4;--lcdink:#16241a}
-@media (prefers-color-scheme:dark){:root{--bg:#12161d;--card:#1c222c;--ink:#e8ecf2;--sub:#9aa5b5;--line:#2f3846;--accent:#4c8ff0}}
+:root{--bg:#e9f0f1;--card:#fff;--ink:#12343b;--mute:#56747a;--line:#bfd0d3;--air:#f2a900;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#0e2429;--card:#163239;--ink:#e6f1f2;--mute:#9cb8bd;--line:#31535b}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,"Noto Sans TC","Microsoft JhengHei",sans-serif}
-header{padding:14px 16px 0;max-width:1120px;margin:auto}
-h1{font-size:1.3rem;margin:0}
-h2{font-size:1rem;margin:0 0 10px}
-header p{margin:2px 0;color:var(--sub);font-size:.9rem}
-main{max-width:1120px;margin:auto;padding:12px 16px 40px;display:grid;gap:12px;grid-template-columns:1fr}
-@media(min-width:760px){main{grid-template-columns:340px 1fr;align-items:start}}
-.col{display:grid;gap:12px;min-width:0}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;min-width:0}
-label{display:block;font-size:.85rem;color:var(--sub);margin:8px 0 2px}
-select,input[type=text],button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 10px;width:100%;min-height:44px}
-input[type=range]{width:100%;min-height:32px}
-button{cursor:pointer;font-weight:600}
-button:disabled,select:disabled,input:disabled{opacity:.45;cursor:not-allowed}
-button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
-button.live{background:var(--ok);border-color:var(--ok);color:#fff}
-button.muted{background:var(--bad);border-color:var(--bad);color:#fff}
-.row{display:flex;gap:8px;align-items:center}
-.check{display:flex;gap:8px;align-items:center;margin-top:10px;color:var(--ink);font-size:.95rem}
-.check input{width:20px;height:20px}
-.lcd{background:var(--lcd);color:var(--lcdink);border-radius:10px;padding:10px 14px;font-family:ui-monospace,Consolas,monospace}
-.lcd .top,.lcd .bot{display:flex;justify-content:space-between;font-size:.85rem;font-weight:700}
-.lcd .num{font-size:3.6rem;font-weight:800;text-align:center;line-height:1.15;letter-spacing:.1em}
-.meter{height:8px;background:#0002;border-radius:4px;overflow:hidden;margin:6px 0}
-.meter i{display:block;height:100%;width:0;background:var(--lcdink)}
-.keys{display:grid;grid-template-columns:1fr 2fr 1fr;gap:8px;margin-top:10px}
-.hint{font-size:.82rem;color:var(--sub);margin:6px 0 0}
-.status{margin:8px 0 0;font-size:.92rem;min-height:1.5em}
-.status.err{color:var(--bad)}
-ul{list-style:none;margin:0;padding:0}
-#members li{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--line);font-size:.92rem}
-#members li.talk b::after{content:" ● 發話中";color:var(--ok);font-size:.8rem}
-#captions{max-height:46vh;overflow:auto}
-#captions li{padding:8px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
-#captions small{color:var(--sub);display:block}
-#captions .tr{font-size:1.15rem;font-weight:600}
-#qr{background:#fff;padding:10px;width:max-content;margin:10px auto;border-radius:8px}
-#share{font-size:.8rem;overflow-wrap:anywhere;color:var(--sub)}
-summary{cursor:pointer;font-weight:700;min-height:32px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans TC",system-ui,sans-serif}
+main{max-width:900px;margin:auto;padding:16px}
+h1{font-size:2rem;margin:.2em 0;border-bottom:6px solid var(--air)}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+label{flex:1 1 180px;display:flex;flex-direction:column;font-size:.85rem;color:var(--mute)}
+input,select,button{font:inherit;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
+button{cursor:pointer;font-weight:700}
+.go{background:var(--air);color:#12343b;border-color:var(--air)}
+#people{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px}
+.p{background:var(--card);border-left:4px solid var(--line);padding:6px 10px}
+.p.on{border-color:var(--air)}
+#log{height:52vh;overflow:auto;background:var(--card);border:1px solid var(--line);padding:12px}
+.m{margin-bottom:14px}.m small{color:var(--mute)}.m b{display:block;font-size:1.25rem}
 [hidden]{display:none!important}
-#manual{width:min(820px,calc(100% - 16px));max-height:92vh;padding:0 18px 20px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);overflow:auto}
-#manual::backdrop{background:#0008}
-#manual .bar{position:sticky;top:0;background:var(--card);display:flex;justify-content:flex-end;gap:8px;padding:10px 0}
-#manual .bar button{width:auto}
-#manual h1{font-size:1.3rem}#manual h2{border-bottom:2px solid var(--accent);padding-bottom:4px;margin-top:24px}#manual h3{font-size:1rem;margin-bottom:0}
-#manual ul{list-style:disc;padding-left:1.4em}
-#manual .t{overflow-x:auto}#manual table{border-collapse:collapse;width:100%;font-size:.93rem}#manual th,#manual td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
-#manual:not([open]){display:none}
-#manual.fallback[open]{display:block;position:fixed;z-index:9;top:8px;bottom:8px;left:8px;right:8px;width:auto;max-height:none;margin:0;-webkit-overflow-scrolling:touch}
-.legacy .row>*+*{margin-left:8px}.legacy .check input{margin-right:8px}.legacy #manual .bar button{margin-left:8px}
-@media print{
- body.printing>:not(#manual){display:none!important}
- body.printing{background:#fff}
- body.printing #manual{position:static;width:auto;max-width:none;max-height:none;overflow:visible;border:0;padding:0;margin:0;background:#fff;color:#000;font-size:11pt}
- body.printing #manual .bar{display:none}
- #manual h2,#manual h3{break-after:avoid}#manual tr,#manual li{break-inside:avoid}
-}
 </style>
 </head>
 <body>
-<header>
-  <h1>TG-500/501 即時口譯導覽</h1>
-  <p>手機、平板、電腦開啟同一網頁，即可當發射器或接收器。請配戴耳機以免回授。</p>
-  <p><button id="manualOpen" style="width:auto">📖 使用說明</button></p>
-</header>
-<div id="envWarn" style="margin:12px 16px;padding:12px;border:2px solid var(--bad);border-radius:10px;font-weight:700">程式尚未執行。請勿在 LINE、郵件或「檔案」App 裡預覽，要用 Safari 或 Chrome 開啟放在 HTTPS 網站上的網址。</div>
 <main>
-<div class="col">
-  <section class="card">
-    <div class="lcd" aria-live="polite">
-      <div class="top"><span id="lcdRole">OFF</span><span id="lcdMode">--</span><span id="lcdBatt"></span></div>
-      <div class="num" id="lcdGroup">001</div>
-      <div class="meter" title="麥克風音量"><i id="vu"></i></div>
-      <div class="bot"><span id="lcdSig">未連線</span><span id="lcdVol">VOL 80</span></div>
-    </div>
-    <div class="keys">
-      <button id="minus" aria-label="減少">−</button>
-      <button id="power" class="primary">⏻ 開機</button>
-      <button id="plus" aria-label="增加">＋</button>
-    </div>
-    <p class="hint">關機時 ＋／− 選群組，開機後調音量（同實機按鍵）。</p>
-    <p class="status" id="status" role="status"></p>
-    <button id="mute" hidden></button>
-    <button id="talk" hidden></button>
-  </section>
+<h1>掃頻配對系統</h1>
 
-  <section class="card">
-    <h2>配對設定</h2>
-    <label for="model">機型（角色）</label>
-    <select id="model">
-      <option value="501TP">TG-501T Plus 發射器（雙向／三向／口譯會議）</option>
-      <option value="501T">TG-501T 雙向發射器</option>
-      <option value="500T">TG-500T 單向發射器</option>
-      <option value="501R" selected>TG-501R 雙向接收器（可發話）</option>
-      <option value="500R">TG-500R 單向接收器（只聽）</option>
-    </select>
-    <label for="name">顯示名稱</label>
-    <input type="text" id="name" maxlength="20" placeholder="例：日文口譯 王小姐">
-    <label for="event">活動代碼（同場所有人相同）</label>
-    <input type="text" id="event" maxlength="12" autocapitalize="characters">
-    <label for="group">群組編號（001–999）</label>
-    <div class="row"><input type="text" id="group" inputmode="numeric" maxlength="3"><button id="scan" style="width:auto;white-space:nowrap">自動掃頻</button></div>
-    <ul id="scanList"></ul>
-    <div id="modeBox">
-      <label for="mode">通話模式（僅主機 HOS 的設定生效）</label>
-      <select id="mode"></select>
-    </div>
-  </section>
+<section id="setup">
+<div class="row">
+<label>你的名稱<input id="name" maxlength="20" placeholder="例如：小林"></label>
+<label>我說的語言<select id="speak"></select></label>
+<label>字幕翻譯成<select id="read"></select></label>
 </div>
-
-<div class="col">
-  <section class="card" id="txBox">
-    <h2>發射設定</h2>
-    <label for="channel">我發送到哪個語言頻道</label>
-    <select id="channel"></select>
-    <label for="mic">音源 1：麥克風</label>
-    <select id="mic"><option value="">系統預設</option></select>
-    <input type="range" id="micGain" min="0" max="200" value="100" aria-label="麥克風輸入音量">
-    <label for="aux">音源 2：外接音源（混音器、播放器）</label>
-    <select id="aux"><option value="">不使用</option></select>
-    <input type="range" id="auxGain" min="0" max="200" value="80" aria-label="外接音源輸入音量">
-  </section>
-
-  <section class="card" id="capBox">
-    <h2>我說話 → 字幕</h2>
-    <label for="spoken">我實際說的語言（字幕辨識用）</label>
-    <select id="spoken"></select>
-    <label class="check"><input type="checkbox" id="asr"> 我說話自動產生字幕</label>
-    <p class="hint">使用瀏覽器內建語音辨識（建議 Chrome／Edge／Safari），語音可能傳到瀏覽器廠商的伺服器。</p>
-    <label class="check"><input type="checkbox" id="capOnly"> 相容模式：只傳字幕、不傳聲音（音訊與語音辨識無法同時運作時才勾選）</label>
-    <p class="hint">一般使用請保持未勾選，系統會同步傳送麥克風聲音與辨識字幕。若手機瀏覽器不允許同時收音及辨識，再改用相容模式。</p>
-    <p class="status" id="asrState" role="status"></p>
-    <details>
-      <summary>🩺 沒有字幕？語音辨識自我測試</summary>
-      <p class="hint">按下後請立刻說一句話，約 10 秒出結果。</p>
-      <button id="test1">測試 1：只做語音辨識</button>
-      <button id="test2" style="margin-top:8px">測試 2：收音同時辨識</button>
-      <pre id="diag" style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:.8rem"></pre>
-    </details>
-    <label for="manualText">手動輸入字幕（語音辨識不能用時）</label>
-    <div class="row"><input type="text" id="manualText" maxlength="500" placeholder="輸入文字後按送出"><button id="sendText" style="width:auto;white-space:nowrap">送出</button></div>
-  </section>
-
-  <section class="card">
-    <h2>收聽設定</h2>
-    <label for="listen">收聽語言頻道</label>
-    <select id="listen"></select>
-    <label for="floor">原音混音量（選了口譯頻道時）</label>
-    <input type="range" id="floor" min="0" max="100" value="15">
-    <label for="vol">音量</label>
-    <input type="range" id="vol" min="0" max="100" value="80">
-    <label for="bal">左右聲道平衡（L ← → R）</label>
-    <input type="range" id="bal" min="-100" max="100" value="0">
-    <button id="unlock" hidden class="primary">點一下啟用聲音</button>
-  </section>
-
-  <section class="card">
-    <h2>即時字幕與翻譯</h2>
-    <label for="subLang">翻譯成</label>
-    <select id="subLang"></select>
-    <label class="check"><input type="checkbox" id="tts"> 朗讀字幕（AI 語音口譯）</label>
-    <p class="hint">翻譯優先用 Chrome 裝置端翻譯；不支援時會把字幕文字送到 MyMemory 免費服務（有每日額度），機密內容請勿使用。</p>
-    <p class="status" id="ccState" role="status"></p>
-    <ul id="captions"></ul>
-    <button id="export" style="margin-top:8px">匯出逐字稿</button>
-  </section>
-
-  <section class="card">
-    <h2>群組成員</h2>
-    <ul id="members"><li>開機後顯示</li></ul>
-  </section>
-
-  <details class="card">
-    <summary>邀請聽眾（QR Code）</summary>
-    <div id="qr"></div>
-    <div id="share"></div>
-  </details>
+<div class="row"><button class="go" id="host">建立頻道（主持人）</button></div>
+<div class="row">
+<label>頻道代碼<input id="code" maxlength="6" autocapitalize="characters"></label>
+<label>參與方式<select id="role"><option value="talk">雙向：收聽並發言</option><option value="listen">單向：只收聽</option></select></label>
+<button id="join">加入頻道</button>
 </div>
+<p>請戴耳機，以減少回音與誤辨識。</p>
+</section>
+
+<section id="room" hidden>
+<div class="row"><strong id="title"></strong></div>
+<div id="people"></div>
+<div class="row">
+<button class="go" id="mic">關閉麥克風</button>
+<button id="play">播放聲音</button>
+<button id="save">下載逐字稿</button>
+<button id="leave">離開</button>
+</div>
+<div class="row">
+<input id="text" placeholder="也可以打字發言" style="flex:1">
+<button id="send">送出</button>
+</div>
+<div id="log" aria-live="polite"></div>
+</section>
+<p id="status" role="status"></p>
 </main>
-<footer style="text-align:center;color:var(--sub);font-size:.85rem;padding:0 16px 24px">高嘉和 DEC 2026 編製</footer>
 
-<dialog id="manual" aria-labelledby="manualTitle">
-<div class="bar"><button id="manualClose" autofocus>✕ 關閉</button><button id="manualPrint">列印／另存 PDF</button></div>
-<h1 id="manualTitle">TG-500/501 即時口譯導覽　使用說明</h1>
-<p>高嘉和 DEC 2026 編製</p>
-<h2>一、使用前準備</h2><ul><li>口譯工具與使用說明都在同一個 HTML 檔內，按頁面上方「📖 使用說明」即可開啟。</li><li>手機、平板使用時，請把此 HTML 檔放到 HTTPS 網站（如公司官網、GitHub Pages）。</li><li>每台裝置需能上網；建議使用最新版 Chrome、Edge 或 Safari。</li><li><b>舊款 iPhone（如 iPhone 6，iOS 12）</b>：只能用 Safari；音量用側邊按鍵；不支援原音小聲混音、聲道平衡、外接音源與語音字幕。</li><li>配戴耳機以免回授；第一次開機時請按「允許」使用麥克風。</li><li>使用期間保持頁面在前景、螢幕不鎖定，並接上電源或確認電量。</li></ul><h2>二、選擇機型</h2><div class="t"><table><tr><th>機型</th><th>用途</th><th>可否發話</th></tr><tr><td>TG-501T Plus</td><td>發射器／主機，可設雙向、三向、口譯會議</td><td>可</td></tr><tr><td>TG-501T</td><td>雙向發射器</td><td>可</td></tr><tr><td>TG-500T</td><td>單向發射器（主講一人）</td><td>可</td></tr><tr><td>TG-501R</td><td>雙向接收器</td><td>按鍵後可（單向模式除外）</td></tr><tr><td>TG-500R</td><td>單向接收器</td><td>否，只能收聽</td></tr></table></div><h2>三、快速開始</h2><h3>主講者（主機 HOS）</h3><ol><li>機型選擇發射器，輸入顯示名稱。</li><li>確認「活動代碼」與「群組編號」；不確定是否有人使用時按「自動掃頻」。</li><li>選擇通話模式，按「⏻ 開機」。第一台開機的發射器即為主機 HOS。</li><li>展開頁面下方「邀請聽眾」，讓聽眾掃描 QR Code。</li></ol><h3>其他講者／口譯員（SLA）</h3><ol><li>輸入與主機相同的活動代碼與群組編號。</li><li>選擇發射器機型後開機，螢幕顯示 SLA。</li></ol><h3>聽眾</h3><ol><li>掃描 QR Code（自動帶入代碼與群組，並選好 TG-501R）；不需發話者可改選 TG-500R。</li><li>按「⏻ 開機」，看到「配對完成」即可收聽。</li><li>聽不到聲音時，按「點一下啟用聲音」。</li><li>也可按「自動掃頻」列出群組 001–020 中正在使用的群組，點選加入（活動代碼須相同）。</li></ol><h2>四、通話模式</h2><div class="t"><table><tr><th>模式</th><th>同時發話名額（含主機）</th></tr><tr><td>單向</td><td>1</td></tr><tr><td>雙向</td><td>2</td></tr><tr><td>三向</td><td>3</td></tr><tr><td>口譯會議（網頁版延伸功能）</td><td>8</td></tr></table></div><ul><li>模式由主機決定，開機前設定；要更改請先關機。</li><li>501T、501T Plus 加入後即佔一個名額（靜音時也算）；501R 只在發話時佔用。</li><li>名額已滿時，新的發射器無法加入，501R 需等他人結束發話。</li><li>主機關機後群組暫停；主機重新開機，其他裝置會自動重新搜尋連線。</li></ul><h2>五、多語言同步口譯</h2><ol><li>主機機型選 TG-501T Plus，模式選「口譯會議」。</li><li>主講者：發送頻道選「原音」。</li><li>口譯員：發送頻道選自己的目標語言（如 English 口譯頻道），<b>收聽頻道選「原音」</b>，避免聽到其他口譯員。</li><li>聽眾：收聽頻道選自己的語言；「原音混音量」可調整同時聽到的現場聲音。</li><li>所選頻道暫時沒有口譯員發話時，會改播原音。</li></ol><h2>六、按鍵與螢幕</h2><div class="t"><table><tr><th>項目</th><th>說明</th></tr><tr><td>＋／−</td><td>關機時選群組；開機後調音量</td></tr><tr><td>靜音鍵</td><td>發射器開機後出現，可切換靜音／發話</td></tr><tr><td>我要發話</td><td>TG-501R 專用，按一下開始，再按一下結束</td></tr><tr><td>HOS／SLA／RX</td><td>主機／其他發射器／接收器</td></tr><tr><td>▮▮▮ n 台</td><td>群組內目前裝置數</td></tr><tr><td>橫條</td><td>自己麥克風的音量</td></tr><tr><td>左右聲道平衡</td><td>調整左右耳音量比例</td></tr><tr><td>音源 1／音源 2</td><td>麥克風與外接音源（混音器、播放器），可分別調音量</td></tr></table></div><h2>七、AI 字幕與翻譯</h2><ol><li>講者端：選「我實際說的語言」即可；支援語音辨識的裝置會預設勾選「我說話自動產生字幕」。</li><li>收聽端：預設自動翻譯成手機的語言，也可在「翻譯成」改選；勾選「朗讀字幕」可聽合成語音。</li><li>按「匯出逐字稿」下載本次收到的字幕。</li><li>講者裝置不支援語音辨識時，可在「手動輸入字幕」打字送出。</li><li>看不到譯文時：確認講者已勾選字幕（或有手動送出），且聽眾的「翻譯成」已選擇與講者不同的語言。</li></ol><ul><li>辨識與翻譯結果可能有誤，重要內容請以真人口譯為準。</li><li>語音與文字可能傳送到第三方服務；免費翻譯服務有每日額度。</li><li>TG-501R 按「我要發話」後，說話也會產生字幕。</li><li>預設採同步模式，講者聲音與辨識字幕會分別傳送。若特定手機瀏覽器無法同時收音及辨識，可勾選「相容模式：只傳字幕、不傳聲音」；此模式下聽眾只收到字幕，聽不到講者聲音。</li></ul><h2>八、常見問題</h2><div class="t"><table><tr><th>狀況</th><th>處理方式</th></tr><tr><td>一直顯示「搜尋群組中」</td><td>確認活動代碼、群組一致且主機已開機；改用另一個網路（如手機行動網路）再試</td></tr><tr><td>配對完成但沒有聲音</td><td>檢查音量、收聽頻道、講者是否靜音；按「啟用聲音」</td></tr><tr><td>無法使用麥克風</td><td>確認網址為 HTTPS，並在瀏覽器網站設定中允許麥克風</td></tr><tr><td>顯示「發話名額已滿」</td><td>請他人結束發話，或由主機關機改用名額較多的模式</td></tr><tr><td>發射器開機後是 SLA 而非 HOS</td><td>該群組已有主機；如非自己的活動，請關機後自動掃頻</td></tr><tr><td>回授、嘯叫</td><td>配戴耳機，裝置之間保持距離</td></tr></table></div><h2>九、注意事項</h2><ul><li>知道活動代碼與群組編號的人都能加入收聽，機密會議不建議使用。</li><li>大型場次請先以實際人數與場地網路彩排；人數多時發話端的上傳頻寬會不足。</li><li>本工具為網路版，不能與 TG-500/501 實體無線設備互通。</li></ul><p style="text-align:right;color:var(--sub)">高嘉和 DEC 2026 編製</p>
-</dialog>
-
-<!-- 開源函式庫（已內嵌）：PeerJS 1.5.5 (MIT, © Michelle Bu, Eric Zhang)，以 esbuild 轉譯為 ES2019 語法，內含 webrtc-adapter (BSD-3-Clause)；QRCode.js (MIT, © davidshimjs) -->
 <script>
-(()=>{function m(t,e,n,r){Object.defineProperty(t,e,{get:n,set:r,enumerable:!0,configurable:!0})}function M(t){return t&&t.__esModule?t.default:t}class Z{constructor(){this.chunkedMTU=16300,this._dataCount=1,this.chunk=e=>{let n=[],r=e.byteLength,i=Math.ceil(r/this.chunkedMTU),o=0,s=0;for(;s<r;){let c=Math.min(r,s+this.chunkedMTU),a=e.slice(s,c),p={__peerData:this._dataCount,n:o,data:a,total:i};n.push(p),s=c,o++}return this._dataCount++,n}}}class ye{append_buffer(e){this.flush(),this._parts.push(e)}append(e){this._pieces.push(e)}flush(){if(this._pieces.length>0){let e=new Uint8Array(this._pieces);this._parts.push(e),this._pieces=[]}}toArrayBuffer(){let e=[];for(let n of this._parts)e.push(n);return(function(n){let r=0;for(let s of n)r+=s.byteLength;let i=new Uint8Array(r),o=0;for(let s of n){let c=new Uint8Array(s.buffer,s.byteOffset,s.byteLength);i.set(c,o),o+=s.byteLength}return i})(e).buffer}constructor(){this.encoder=new TextEncoder,this._pieces=[],this._parts=[]}}function ee(t){return new Ce(t).unpack()}function te(t){let e=new ve,n=e.pack(t);return n instanceof Promise?n.then(()=>e.getBuffer()):e.getBuffer()}class Ce{unpack(){let e,n=this.unpack_uint8();if(n<128)return n;if((224^n)<32)return(224^n)-32;if((e=160^n)<=15)return this.unpack_raw(e);if((e=176^n)<=15)return this.unpack_string(e);if((e=144^n)<=15)return this.unpack_array(e);if((e=128^n)<=15)return this.unpack_map(e);switch(n){case 192:return null;case 193:case 212:case 213:case 214:case 215:return;case 194:return!1;case 195:return!0;case 202:return this.unpack_float();case 203:return this.unpack_double();case 204:return this.unpack_uint8();case 205:return this.unpack_uint16();case 206:return this.unpack_uint32();case 207:return this.unpack_uint64();case 208:return this.unpack_int8();case 209:return this.unpack_int16();case 210:return this.unpack_int32();case 211:return this.unpack_int64();case 216:return e=this.unpack_uint16(),this.unpack_string(e);case 217:return e=this.unpack_uint32(),this.unpack_string(e);case 218:return e=this.unpack_uint16(),this.unpack_raw(e);case 219:return e=this.unpack_uint32(),this.unpack_raw(e);case 220:return e=this.unpack_uint16(),this.unpack_array(e);case 221:return e=this.unpack_uint32(),this.unpack_array(e);case 222:return e=this.unpack_uint16(),this.unpack_map(e);case 223:return e=this.unpack_uint32(),this.unpack_map(e)}}unpack_uint8(){let e=255&this.dataView[this.index];return this.index++,e}unpack_uint16(){let e=this.read(2),n=(255&e[0])*256+(255&e[1]);return this.index+=2,n}unpack_uint32(){let e=this.read(4),n=((256*e[0]+e[1])*256+e[2])*256+e[3];return this.index+=4,n}unpack_uint64(){let e=this.read(8),n=((((((256*e[0]+e[1])*256+e[2])*256+e[3])*256+e[4])*256+e[5])*256+e[6])*256+e[7];return this.index+=8,n}unpack_int8(){let e=this.unpack_uint8();return e<128?e:e-256}unpack_int16(){let e=this.unpack_uint16();return e<32768?e:e-65536}unpack_int32(){let e=this.unpack_uint32();return e<2147483648?e:e-4294967296}unpack_int64(){let e=this.unpack_uint64();return e<9223372036854776e3?e:e-18446744073709552e3}unpack_raw(e){if(this.length<this.index+e)throw Error(`BinaryPackFailure: index is out of range ${this.index} ${e} ${this.length}`);let n=this.dataBuffer.slice(this.index,this.index+e);return this.index+=e,n}unpack_string(e){let n,r,i=this.read(e),o=0,s="";for(;o<e;)(n=i[o])<160?(r=n,o++):(192^n)<32?(r=(31&n)<<6|63&i[o+1],o+=2):(224^n)<16?(r=(15&n)<<12|(63&i[o+1])<<6|63&i[o+2],o+=3):(r=(7&n)<<18|(63&i[o+1])<<12|(63&i[o+2])<<6|63&i[o+3],o+=4),s+=String.fromCodePoint(r);return this.index+=e,s}unpack_array(e){let n=Array(e);for(let r=0;r<e;r++)n[r]=this.unpack();return n}unpack_map(e){let n={};for(let r=0;r<e;r++)n[this.unpack()]=this.unpack();return n}unpack_float(){let e=this.unpack_uint32();return(e>>31==0?1:-1)*(8388607&e|8388608)*2**((e>>23&255)-127-23)}unpack_double(){let e=this.unpack_uint32(),n=this.unpack_uint32(),r=(e>>20&2047)-1023;return(e>>31==0?1:-1)*((1048575&e|1048576)*2**(r-20)+n*2**(r-52))}read(e){let n=this.index;if(n+e<=this.length)return this.dataView.subarray(n,n+e);throw Error("BinaryPackFailure: read index out of range")}constructor(e){this.index=0,this.dataBuffer=e,this.dataView=new Uint8Array(this.dataBuffer),this.length=this.dataBuffer.byteLength}}class ve{getBuffer(){return this._bufferBuilder.toArrayBuffer()}pack(e){if(typeof e=="string")this.pack_string(e);else if(typeof e=="number")Math.floor(e)===e?this.pack_integer(e):this.pack_double(e);else if(typeof e=="boolean")e===!0?this._bufferBuilder.append(195):e===!1&&this._bufferBuilder.append(194);else if(e===void 0)this._bufferBuilder.append(192);else if(typeof e=="object")if(e===null)this._bufferBuilder.append(192);else{let n=e.constructor;if(e instanceof Array){let r=this.pack_array(e);if(r instanceof Promise)return r.then(()=>this._bufferBuilder.flush())}else if(e instanceof ArrayBuffer)this.pack_bin(new Uint8Array(e));else if("BYTES_PER_ELEMENT"in e)this.pack_bin(new Uint8Array(e.buffer,e.byteOffset,e.byteLength));else if(e instanceof Date)this.pack_string(e.toString());else{if(e instanceof Blob)return e.arrayBuffer().then(r=>{this.pack_bin(new Uint8Array(r)),this._bufferBuilder.flush()});if(n==Object||n.toString().startsWith("class")){let r=this.pack_object(e);if(r instanceof Promise)return r.then(()=>this._bufferBuilder.flush())}else throw Error(`Type "${n.toString()}" not yet supported`)}}else throw Error(`Type "${typeof e}" not yet supported`);this._bufferBuilder.flush()}pack_bin(e){let n=e.length;if(n<=15)this.pack_uint8(160+n);else if(n<=65535)this._bufferBuilder.append(218),this.pack_uint16(n);else if(n<=4294967295)this._bufferBuilder.append(219),this.pack_uint32(n);else throw Error("Invalid length");this._bufferBuilder.append_buffer(e)}pack_string(e){let n=this._textEncoder.encode(e),r=n.length;if(r<=15)this.pack_uint8(176+r);else if(r<=65535)this._bufferBuilder.append(216),this.pack_uint16(r);else if(r<=4294967295)this._bufferBuilder.append(217),this.pack_uint32(r);else throw Error("Invalid length");this._bufferBuilder.append_buffer(n)}pack_array(e){let n=e.length;if(n<=15)this.pack_uint8(144+n);else if(n<=65535)this._bufferBuilder.append(220),this.pack_uint16(n);else if(n<=4294967295)this._bufferBuilder.append(221),this.pack_uint32(n);else throw Error("Invalid length");let r=i=>{if(i<n){let o=this.pack(e[i]);return o instanceof Promise?o.then(()=>r(i+1)):r(i+1)}};return r(0)}pack_integer(e){if(e>=-32&&e<=127)this._bufferBuilder.append(255&e);else if(e>=0&&e<=255)this._bufferBuilder.append(204),this.pack_uint8(e);else if(e>=-128&&e<=127)this._bufferBuilder.append(208),this.pack_int8(e);else if(e>=0&&e<=65535)this._bufferBuilder.append(205),this.pack_uint16(e);else if(e>=-32768&&e<=32767)this._bufferBuilder.append(209),this.pack_int16(e);else if(e>=0&&e<=4294967295)this._bufferBuilder.append(206),this.pack_uint32(e);else if(e>=-2147483648&&e<=2147483647)this._bufferBuilder.append(210),this.pack_int32(e);else if(e>=-9223372036854776e3&&e<=9223372036854776e3)this._bufferBuilder.append(211),this.pack_int64(e);else if(e>=0&&e<=18446744073709552e3)this._bufferBuilder.append(207),this.pack_uint64(e);else throw Error("Invalid integer")}pack_double(e){let n=0;e<0&&(n=1,e=-e);let r=Math.floor(Math.log(e)/Math.LN2),i=Math.floor((e/2**r-1)*4503599627370496),o=n<<31|r+1023<<20|i/4294967296&1048575;this._bufferBuilder.append(203),this.pack_int32(o),this.pack_int32(i%4294967296)}pack_object(e){let n=Object.keys(e),r=n.length;if(r<=15)this.pack_uint8(128+r);else if(r<=65535)this._bufferBuilder.append(222),this.pack_uint16(r);else if(r<=4294967295)this._bufferBuilder.append(223),this.pack_uint32(r);else throw Error("Invalid length");let i=o=>{if(o<n.length){let s=n[o];if(e.hasOwnProperty(s)){this.pack(s);let c=this.pack(e[s]);if(c instanceof Promise)return c.then(()=>i(o+1))}return i(o+1)}};return i(0)}pack_uint8(e){this._bufferBuilder.append(e)}pack_uint16(e){this._bufferBuilder.append(e>>8),this._bufferBuilder.append(255&e)}pack_uint32(e){let n=0|e;this._bufferBuilder.append((4278190080&n)>>>24),this._bufferBuilder.append((16711680&n)>>>16),this._bufferBuilder.append((65280&n)>>>8),this._bufferBuilder.append(255&n)}pack_uint64(e){let n=e/4294967296,r=e%4294967296;this._bufferBuilder.append((4278190080&n)>>>24),this._bufferBuilder.append((16711680&n)>>>16),this._bufferBuilder.append((65280&n)>>>8),this._bufferBuilder.append(255&n),this._bufferBuilder.append((4278190080&r)>>>24),this._bufferBuilder.append((16711680&r)>>>16),this._bufferBuilder.append((65280&r)>>>8),this._bufferBuilder.append(255&r)}pack_int8(e){this._bufferBuilder.append(255&e)}pack_int16(e){this._bufferBuilder.append((65280&e)>>8),this._bufferBuilder.append(255&e)}pack_int32(e){this._bufferBuilder.append(e>>>24&255),this._bufferBuilder.append((16711680&e)>>>16),this._bufferBuilder.append((65280&e)>>>8),this._bufferBuilder.append(255&e)}pack_int64(e){let n=Math.floor(e/4294967296),r=e%4294967296;this._bufferBuilder.append((4278190080&n)>>>24),this._bufferBuilder.append((16711680&n)>>>16),this._bufferBuilder.append((65280&n)>>>8),this._bufferBuilder.append(255&n),this._bufferBuilder.append((4278190080&r)>>>24),this._bufferBuilder.append((16711680&r)>>>16),this._bufferBuilder.append((65280&r)>>>8),this._bufferBuilder.append(255&r)}constructor(){this._bufferBuilder=new ye,this._textEncoder=new TextEncoder}}let ne=!0,re=!0;function B(t,e,n){let r=t.match(e);return r&&r.length>=n&&parseInt(r[n],10)}function w(t,e,n){if(!t.RTCPeerConnection)return;let r=t.RTCPeerConnection.prototype,i=r.addEventListener;r.addEventListener=function(s,c){if(s!==e)return i.apply(this,arguments);let a=p=>{let l=n(p);l&&(c.handleEvent?c.handleEvent(l):c(l))};return this._eventMap=this._eventMap||{},this._eventMap[e]||(this._eventMap[e]=new Map),this._eventMap[e].set(c,a),i.apply(this,[s,a])};let o=r.removeEventListener;r.removeEventListener=function(s,c){if(s!==e||!this._eventMap||!this._eventMap[e]||!this._eventMap[e].has(c))return o.apply(this,arguments);let a=this._eventMap[e].get(c);return this._eventMap[e].delete(c),this._eventMap[e].size===0&&delete this._eventMap[e],Object.keys(this._eventMap).length===0&&delete this._eventMap,o.apply(this,[s,a])},Object.defineProperty(r,"on"+e,{get(){return this["_on"+e]},set(s){this["_on"+e]&&(this.removeEventListener(e,this["_on"+e]),delete this["_on"+e]),s&&this.addEventListener(e,this["_on"+e]=s)},enumerable:!0,configurable:!0})}function be(t){return typeof t!="boolean"?Error("Argument type: "+typeof t+". Please use a boolean."):(ne=t,t?"adapter.js logging disabled":"adapter.js logging enabled")}function Te(t){return typeof t!="boolean"?Error("Argument type: "+typeof t+". Please use a boolean."):(re=!t,"adapter.js deprecation warnings "+(t?"disabled":"enabled"))}function R(){typeof window=="object"&&(ne||typeof console!="undefined"&&typeof console.log=="function"&&console.log.apply(console,arguments))}function G(t,e){re&&console.warn(t+" is deprecated, please use "+e+" instead.")}function ie(t){return Object.prototype.toString.call(t)==="[object Object]"}function se(t,e,n){let r=n?"outbound-rtp":"inbound-rtp",i=new Map;if(e===null)return i;let o=[];return t.forEach(s=>{s.type==="track"&&s.trackIdentifier===e.id&&o.push(s)}),o.forEach(s=>{t.forEach(c=>{c.type===r&&c.trackId===s.id&&(function a(p,l,h){!l||h.has(l.id)||(h.set(l.id,l),Object.keys(l).forEach(f=>{f.endsWith("Id")?a(p,p.get(l[f]),h):f.endsWith("Ids")&&l[f].forEach(k=>{a(p,p.get(k),h)})}))})(t,c,i)})}),i}var _={};function Se(t,e){let n=t&&t.navigator;if(!n.mediaDevices)return;let r=function(s){if(typeof s!="object"||s.mandatory||s.optional)return s;let c={};return Object.keys(s).forEach(a=>{if(a==="require"||a==="advanced"||a==="mediaSource")return;let p=typeof s[a]=="object"?s[a]:{ideal:s[a]};p.exact!==void 0&&typeof p.exact=="number"&&(p.min=p.max=p.exact);let l=function(h,f){return h?h+f.charAt(0).toUpperCase()+f.slice(1):f==="deviceId"?"sourceId":f};if(p.ideal!==void 0){c.optional=c.optional||[];let h={};typeof p.ideal=="number"?(h[l("min",a)]=p.ideal,c.optional.push(h),(h={})[l("max",a)]=p.ideal):h[l("",a)]=p.ideal,c.optional.push(h)}p.exact!==void 0&&typeof p.exact!="number"?(c.mandatory=c.mandatory||{},c.mandatory[l("",a)]=p.exact):["min","max"].forEach(h=>{p[h]!==void 0&&(c.mandatory=c.mandatory||{},c.mandatory[l(h,a)]=p[h])})}),s.advanced&&(c.optional=(c.optional||[]).concat(s.advanced)),c},i=function(s,c){if(e.version>=61)return c(s);if((s=JSON.parse(JSON.stringify(s)))&&typeof s.audio=="object"){let a=function(p,l,h){l in p&&!(h in p)&&(p[h]=p[l],delete p[l])};a((s=JSON.parse(JSON.stringify(s))).audio,"autoGainControl","googAutoGainControl"),a(s.audio,"noiseSuppression","googNoiseSuppression"),s.audio=r(s.audio)}if(s&&typeof s.video=="object"){let a=s.video.facingMode;a=a&&(typeof a=="object"?a:{ideal:a});let p=e.version<66;if(a&&(a.exact==="user"||a.exact==="environment"||a.ideal==="user"||a.ideal==="environment")&&!(n.mediaDevices.getSupportedConstraints&&n.mediaDevices.getSupportedConstraints().facingMode&&!p)){let l;if(delete s.video.facingMode,a.exact==="environment"||a.ideal==="environment"?l=["back","rear"]:(a.exact==="user"||a.ideal==="user")&&(l=["front"]),l)return n.mediaDevices.enumerateDevices().then(h=>{let f=(h=h.filter(k=>k.kind==="videoinput")).find(k=>l.some(st=>k.label.toLowerCase().includes(st)));return!f&&h.length&&l.includes("back")&&(f=h[h.length-1]),f&&(s.video.deviceId=a.exact?{exact:f.deviceId}:{ideal:f.deviceId}),s.video=r(s.video),R("chrome: "+JSON.stringify(s)),c(s)})}s.video=r(s.video)}return R("chrome: "+JSON.stringify(s)),c(s)},o=function(s){return e.version>=64?s:{name:{PermissionDeniedError:"NotAllowedError",PermissionDismissedError:"NotAllowedError",InvalidStateError:"NotAllowedError",DevicesNotFoundError:"NotFoundError",ConstraintNotSatisfiedError:"OverconstrainedError",TrackStartError:"NotReadableError",MediaDeviceFailedDueToShutdown:"NotAllowedError",MediaDeviceKillSwitchOn:"NotAllowedError",TabCaptureError:"AbortError",ScreenCaptureError:"AbortError",DeviceCaptureError:"AbortError"}[s.name]||s.name,message:s.message,constraint:s.constraint||s.constraintName,toString(){return this.name+(this.message&&": ")+this.message}}};if(n.getUserMedia=(function(s,c,a){i(s,p=>{n.webkitGetUserMedia(p,c,l=>{a&&a(o(l))})})}).bind(n),n.mediaDevices.getUserMedia){let s=n.mediaDevices.getUserMedia.bind(n.mediaDevices);n.mediaDevices.getUserMedia=function(c){return i(c,a=>s(a).then(p=>{if(a.audio&&!p.getAudioTracks().length||a.video&&!p.getVideoTracks().length)throw p.getTracks().forEach(l=>{l.stop()}),new DOMException("","NotFoundError");return p},p=>Promise.reject(o(p))))}}}function ke(t){t.MediaStream=t.MediaStream||t.webkitMediaStream}function Re(t){if(typeof t!="object"||!t.RTCPeerConnection||"ontrack"in t.RTCPeerConnection.prototype)w(t,"track",e=>(e.transceiver||Object.defineProperty(e,"transceiver",{value:{receiver:e.receiver}}),e));else{Object.defineProperty(t.RTCPeerConnection.prototype,"ontrack",{get(){return this._ontrack},set(n){this._ontrack&&this.removeEventListener("track",this._ontrack),this.addEventListener("track",this._ontrack=n)},enumerable:!0,configurable:!0});let e=t.RTCPeerConnection.prototype.setRemoteDescription;t.RTCPeerConnection.prototype.setRemoteDescription=function(){return this._ontrackpoly||(this._ontrackpoly=n=>{n.stream.addEventListener("addtrack",r=>{let i;i=t.RTCPeerConnection.prototype.getReceivers?this.getReceivers().find(s=>s.track&&s.track.id===r.track.id):{track:r.track};let o=new Event("track");o.track=r.track,o.receiver=i,o.transceiver={receiver:i},o.streams=[n.stream],this.dispatchEvent(o)}),n.stream.getTracks().forEach(r=>{let i;i=t.RTCPeerConnection.prototype.getReceivers?this.getReceivers().find(s=>s.track&&s.track.id===r.id):{track:r};let o=new Event("track");o.track=r,o.receiver=i,o.transceiver={receiver:i},o.streams=[n.stream],this.dispatchEvent(o)})},this.addEventListener("addstream",this._ontrackpoly)),e.apply(this,arguments)}}}function Pe(t){if(typeof t=="object"&&t.RTCPeerConnection&&!("getSenders"in t.RTCPeerConnection.prototype)&&"createDTMFSender"in t.RTCPeerConnection.prototype){let e=function(i,o){return{track:o,get dtmf(){return this._dtmf===void 0&&(o.kind==="audio"?this._dtmf=i.createDTMFSender(o):this._dtmf=null),this._dtmf},_pc:i}};if(!t.RTCPeerConnection.prototype.getSenders){t.RTCPeerConnection.prototype.getSenders=function(){return this._senders=this._senders||[],this._senders.slice()};let i=t.RTCPeerConnection.prototype.addTrack;t.RTCPeerConnection.prototype.addTrack=function(s,c){let a=i.apply(this,arguments);return a||(a=e(this,s),this._senders.push(a)),a};let o=t.RTCPeerConnection.prototype.removeTrack;t.RTCPeerConnection.prototype.removeTrack=function(s){o.apply(this,arguments);let c=this._senders.indexOf(s);c!==-1&&this._senders.splice(c,1)}}let n=t.RTCPeerConnection.prototype.addStream;t.RTCPeerConnection.prototype.addStream=function(i){this._senders=this._senders||[],n.apply(this,[i]),i.getTracks().forEach(o=>{this._senders.push(e(this,o))})};let r=t.RTCPeerConnection.prototype.removeStream;t.RTCPeerConnection.prototype.removeStream=function(i){this._senders=this._senders||[],r.apply(this,[i]),i.getTracks().forEach(o=>{let s=this._senders.find(c=>c.track===o);s&&this._senders.splice(this._senders.indexOf(s),1)})}}else if(typeof t=="object"&&t.RTCPeerConnection&&"getSenders"in t.RTCPeerConnection.prototype&&"createDTMFSender"in t.RTCPeerConnection.prototype&&t.RTCRtpSender&&!("dtmf"in t.RTCRtpSender.prototype)){let e=t.RTCPeerConnection.prototype.getSenders;t.RTCPeerConnection.prototype.getSenders=function(){let n=e.apply(this,[]);return n.forEach(r=>r._pc=this),n},Object.defineProperty(t.RTCRtpSender.prototype,"dtmf",{get(){return this._dtmf===void 0&&(this.track.kind==="audio"?this._dtmf=this._pc.createDTMFSender(this.track):this._dtmf=null),this._dtmf}})}}function we(t){if(!(typeof t=="object"&&t.RTCPeerConnection&&t.RTCRtpSender&&t.RTCRtpReceiver))return;if(!("getStats"in t.RTCRtpSender.prototype)){let n=t.RTCPeerConnection.prototype.getSenders;n&&(t.RTCPeerConnection.prototype.getSenders=function(){let i=n.apply(this,[]);return i.forEach(o=>o._pc=this),i});let r=t.RTCPeerConnection.prototype.addTrack;r&&(t.RTCPeerConnection.prototype.addTrack=function(){let i=r.apply(this,arguments);return i._pc=this,i}),t.RTCRtpSender.prototype.getStats=function(){let i=this;return this._pc.getStats().then(o=>se(o,i.track,!0))}}if(!("getStats"in t.RTCRtpReceiver.prototype)){let n=t.RTCPeerConnection.prototype.getReceivers;n&&(t.RTCPeerConnection.prototype.getReceivers=function(){let r=n.apply(this,[]);return r.forEach(i=>i._pc=this),r}),w(t,"track",r=>(r.receiver._pc=r.srcElement,r)),t.RTCRtpReceiver.prototype.getStats=function(){let r=this;return this._pc.getStats().then(i=>se(i,r.track,!1))}}if(!("getStats"in t.RTCRtpSender.prototype&&"getStats"in t.RTCRtpReceiver.prototype))return;let e=t.RTCPeerConnection.prototype.getStats;t.RTCPeerConnection.prototype.getStats=function(){if(arguments.length>0&&arguments[0]instanceof t.MediaStreamTrack){let n,r,i,o=arguments[0];return this.getSenders().forEach(s=>{s.track===o&&(n?i=!0:n=s)}),this.getReceivers().forEach(s=>(s.track===o&&(r?i=!0:r=s),s.track===o)),i||n&&r?Promise.reject(new DOMException("There are more than one sender or receiver for the track.","InvalidAccessError")):n?n.getStats():r?r.getStats():Promise.reject(new DOMException("There is no sender or receiver for the track.","InvalidAccessError"))}return e.apply(this,arguments)}}function oe(t){t.RTCPeerConnection.prototype.getLocalStreams=function(){return this._shimmedLocalStreams=this._shimmedLocalStreams||{},Object.keys(this._shimmedLocalStreams).map(o=>this._shimmedLocalStreams[o][0])};let e=t.RTCPeerConnection.prototype.addTrack;t.RTCPeerConnection.prototype.addTrack=function(o,s){if(!s)return e.apply(this,arguments);this._shimmedLocalStreams=this._shimmedLocalStreams||{};let c=e.apply(this,arguments);return this._shimmedLocalStreams[s.id]?this._shimmedLocalStreams[s.id].indexOf(c)===-1&&this._shimmedLocalStreams[s.id].push(c):this._shimmedLocalStreams[s.id]=[s,c],c};let n=t.RTCPeerConnection.prototype.addStream;t.RTCPeerConnection.prototype.addStream=function(o){this._shimmedLocalStreams=this._shimmedLocalStreams||{},o.getTracks().forEach(a=>{if(this.getSenders().find(p=>p.track===a))throw new DOMException("Track already exists.","InvalidAccessError")});let s=this.getSenders();n.apply(this,arguments);let c=this.getSenders().filter(a=>s.indexOf(a)===-1);this._shimmedLocalStreams[o.id]=[o].concat(c)};let r=t.RTCPeerConnection.prototype.removeStream;t.RTCPeerConnection.prototype.removeStream=function(o){return this._shimmedLocalStreams=this._shimmedLocalStreams||{},delete this._shimmedLocalStreams[o.id],r.apply(this,arguments)};let i=t.RTCPeerConnection.prototype.removeTrack;t.RTCPeerConnection.prototype.removeTrack=function(o){return this._shimmedLocalStreams=this._shimmedLocalStreams||{},o&&Object.keys(this._shimmedLocalStreams).forEach(s=>{let c=this._shimmedLocalStreams[s].indexOf(o);c!==-1&&this._shimmedLocalStreams[s].splice(c,1),this._shimmedLocalStreams[s].length===1&&delete this._shimmedLocalStreams[s]}),i.apply(this,arguments)}}function Ee(t,e){if(!t.RTCPeerConnection)return;if(t.RTCPeerConnection.prototype.addTrack&&e.version>=65)return oe(t);let n=t.RTCPeerConnection.prototype.getLocalStreams;t.RTCPeerConnection.prototype.getLocalStreams=function(){let a=n.apply(this);return this._reverseStreams=this._reverseStreams||{},a.map(p=>this._reverseStreams[p.id])};let r=t.RTCPeerConnection.prototype.addStream;t.RTCPeerConnection.prototype.addStream=function(a){if(this._streams=this._streams||{},this._reverseStreams=this._reverseStreams||{},a.getTracks().forEach(p=>{if(this.getSenders().find(l=>l.track===p))throw new DOMException("Track already exists.","InvalidAccessError")}),!this._reverseStreams[a.id]){let p=new t.MediaStream(a.getTracks());this._streams[a.id]=p,this._reverseStreams[p.id]=a,a=p}r.apply(this,[a])};let i=t.RTCPeerConnection.prototype.removeStream;function o(a,p){let l=p.sdp;return Object.keys(a._reverseStreams||[]).forEach(h=>{let f=a._reverseStreams[h],k=a._streams[f.id];l=l.replace(RegExp(k.id,"g"),f.id)}),new RTCSessionDescription({type:p.type,sdp:l})}t.RTCPeerConnection.prototype.removeStream=function(a){this._streams=this._streams||{},this._reverseStreams=this._reverseStreams||{},i.apply(this,[this._streams[a.id]||a]),delete this._reverseStreams[this._streams[a.id]?this._streams[a.id].id:a.id],delete this._streams[a.id]},t.RTCPeerConnection.prototype.addTrack=function(a,p){if(this.signalingState==="closed")throw new DOMException("The RTCPeerConnection's signalingState is 'closed'.","InvalidStateError");let l=[].slice.call(arguments,1);if(l.length!==1||!l[0].getTracks().find(f=>f===a))throw new DOMException("The adapter.js addTrack polyfill only supports a single  stream which is associated with the specified track.","NotSupportedError");if(this.getSenders().find(f=>f.track===a))throw new DOMException("Track already exists.","InvalidAccessError");this._streams=this._streams||{},this._reverseStreams=this._reverseStreams||{};let h=this._streams[p.id];if(h)h.addTrack(a),Promise.resolve().then(()=>{this.dispatchEvent(new Event("negotiationneeded"))});else{let f=new t.MediaStream([a]);this._streams[p.id]=f,this._reverseStreams[f.id]=p,this.addStream(f)}return this.getSenders().find(f=>f.track===a)},["createOffer","createAnswer"].forEach(function(a){let p=t.RTCPeerConnection.prototype[a];t.RTCPeerConnection.prototype[a]={[a](){let l=arguments;return arguments.length&&typeof arguments[0]=="function"?p.apply(this,[f=>{let k=o(this,f);l[0].apply(null,[k])},f=>{l[1]&&l[1].apply(null,f)},arguments[2]]):p.apply(this,arguments).then(f=>o(this,f))}}[a]});let s=t.RTCPeerConnection.prototype.setLocalDescription;t.RTCPeerConnection.prototype.setLocalDescription=function(){var a,p;let l;return arguments.length&&arguments[0].type?(arguments[0]=(a=this,p=arguments[0],l=p.sdp,Object.keys(a._reverseStreams||[]).forEach(h=>{let f=a._reverseStreams[h],k=a._streams[f.id];l=l.replace(RegExp(f.id,"g"),k.id)}),new RTCSessionDescription({type:p.type,sdp:l})),s.apply(this,arguments)):s.apply(this,arguments)};let c=Object.getOwnPropertyDescriptor(t.RTCPeerConnection.prototype,"localDescription");Object.defineProperty(t.RTCPeerConnection.prototype,"localDescription",{get(){let a=c.get.apply(this);return a.type===""?a:o(this,a)}}),t.RTCPeerConnection.prototype.removeTrack=function(a){let p;if(this.signalingState==="closed")throw new DOMException("The RTCPeerConnection's signalingState is 'closed'.","InvalidStateError");if(!a._pc)throw new DOMException("Argument 1 of RTCPeerConnection.removeTrack does not implement interface RTCRtpSender.","TypeError");if(a._pc!==this)throw new DOMException("Sender was not created by this connection.","InvalidAccessError");this._streams=this._streams||{},Object.keys(this._streams).forEach(l=>{this._streams[l].getTracks().find(h=>a.track===h)&&(p=this._streams[l])}),p&&(p.getTracks().length===1?this.removeStream(this._reverseStreams[p.id]):p.removeTrack(a.track),this.dispatchEvent(new Event("negotiationneeded")))}}function xe(t,e){!t.RTCPeerConnection&&t.webkitRTCPeerConnection&&(t.RTCPeerConnection=t.webkitRTCPeerConnection),t.RTCPeerConnection&&e.version<53&&["setLocalDescription","setRemoteDescription","addIceCandidate"].forEach(function(n){let r=t.RTCPeerConnection.prototype[n];t.RTCPeerConnection.prototype[n]={[n](){return arguments[0]=new(n==="addIceCandidate"?t.RTCIceCandidate:t.RTCSessionDescription)(arguments[0]),r.apply(this,arguments)}}[n]})}function De(t,e){w(t,"negotiationneeded",n=>{let r=n.target;if(!(e.version<72)&&(!r.getConfiguration||r.getConfiguration().sdpSemantics!=="plan-b")||r.signalingState==="stable")return n})}m(_,"shimMediaStream",()=>ke),m(_,"shimOnTrack",()=>Re),m(_,"shimGetSendersWithDtmf",()=>Pe),m(_,"shimSenderReceiverGetStats",()=>we),m(_,"shimAddTrackRemoveTrackWithNative",()=>oe),m(_,"shimAddTrackRemoveTrack",()=>Ee),m(_,"shimPeerConnection",()=>xe),m(_,"fixNegotiationNeeded",()=>De),m(_,"shimGetUserMedia",()=>Se);var g={};function Ie(t,e){let n=t&&t.navigator,r=t&&t.MediaStreamTrack;if(n.getUserMedia=function(i,o,s){G("navigator.getUserMedia","navigator.mediaDevices.getUserMedia"),n.mediaDevices.getUserMedia(i).then(o,s)},!(e.version>55&&"autoGainControl"in n.mediaDevices.getSupportedConstraints())){let i=function(s,c,a){c in s&&!(a in s)&&(s[a]=s[c],delete s[c])},o=n.mediaDevices.getUserMedia.bind(n.mediaDevices);if(n.mediaDevices.getUserMedia=function(s){return typeof s=="object"&&typeof s.audio=="object"&&(i((s=JSON.parse(JSON.stringify(s))).audio,"autoGainControl","mozAutoGainControl"),i(s.audio,"noiseSuppression","mozNoiseSuppression")),o(s)},r&&r.prototype.getSettings){let s=r.prototype.getSettings;r.prototype.getSettings=function(){let c=s.apply(this,arguments);return i(c,"mozAutoGainControl","autoGainControl"),i(c,"mozNoiseSuppression","noiseSuppression"),c}}if(r&&r.prototype.applyConstraints){let s=r.prototype.applyConstraints;r.prototype.applyConstraints=function(c){return this.kind==="audio"&&typeof c=="object"&&(i(c=JSON.parse(JSON.stringify(c)),"autoGainControl","mozAutoGainControl"),i(c,"noiseSuppression","mozNoiseSuppression")),s.apply(this,[c])}}}}function Me(t,e){t.navigator.mediaDevices&&"getDisplayMedia"in t.navigator.mediaDevices||t.navigator.mediaDevices&&(t.navigator.mediaDevices.getDisplayMedia=function(n){if(!(n&&n.video)){let r=new DOMException("getDisplayMedia without video constraints is undefined");return r.name="NotFoundError",r.code=8,Promise.reject(r)}return n.video===!0?n.video={mediaSource:e}:n.video.mediaSource=e,t.navigator.mediaDevices.getUserMedia(n)})}function Oe(t){typeof t=="object"&&t.RTCTrackEvent&&"receiver"in t.RTCTrackEvent.prototype&&!("transceiver"in t.RTCTrackEvent.prototype)&&Object.defineProperty(t.RTCTrackEvent.prototype,"transceiver",{get(){return{receiver:this.receiver}}})}function Le(t,e){if(typeof t!="object"||!(t.RTCPeerConnection||t.mozRTCPeerConnection))return;!t.RTCPeerConnection&&t.mozRTCPeerConnection&&(t.RTCPeerConnection=t.mozRTCPeerConnection),e.version<53&&["setLocalDescription","setRemoteDescription","addIceCandidate"].forEach(function(i){let o=t.RTCPeerConnection.prototype[i];t.RTCPeerConnection.prototype[i]={[i](){return arguments[0]=new(i==="addIceCandidate"?t.RTCIceCandidate:t.RTCSessionDescription)(arguments[0]),o.apply(this,arguments)}}[i]});let n={inboundrtp:"inbound-rtp",outboundrtp:"outbound-rtp",candidatepair:"candidate-pair",localcandidate:"local-candidate",remotecandidate:"remote-candidate"},r=t.RTCPeerConnection.prototype.getStats;t.RTCPeerConnection.prototype.getStats=function(){let[i,o,s]=arguments;return r.apply(this,[i||null]).then(c=>{if(e.version<53&&!o)try{c.forEach(a=>{a.type=n[a.type]||a.type})}catch(a){if(a.name!=="TypeError")throw a;c.forEach((p,l)=>{c.set(l,Object.assign({},p,{type:n[p.type]||p.type}))})}return c}).then(o,s)}}function Ae(t){if(!(typeof t=="object"&&t.RTCPeerConnection&&t.RTCRtpSender)||t.RTCRtpSender&&"getStats"in t.RTCRtpSender.prototype)return;let e=t.RTCPeerConnection.prototype.getSenders;e&&(t.RTCPeerConnection.prototype.getSenders=function(){let r=e.apply(this,[]);return r.forEach(i=>i._pc=this),r});let n=t.RTCPeerConnection.prototype.addTrack;n&&(t.RTCPeerConnection.prototype.addTrack=function(){let r=n.apply(this,arguments);return r._pc=this,r}),t.RTCRtpSender.prototype.getStats=function(){return this.track?this._pc.getStats(this.track):Promise.resolve(new Map)}}function je(t){if(!(typeof t=="object"&&t.RTCPeerConnection&&t.RTCRtpSender)||t.RTCRtpSender&&"getStats"in t.RTCRtpReceiver.prototype)return;let e=t.RTCPeerConnection.prototype.getReceivers;e&&(t.RTCPeerConnection.prototype.getReceivers=function(){let n=e.apply(this,[]);return n.forEach(r=>r._pc=this),n}),w(t,"track",n=>(n.receiver._pc=n.srcElement,n)),t.RTCRtpReceiver.prototype.getStats=function(){return this._pc.getStats(this.track)}}function Be(t){!t.RTCPeerConnection||"removeStream"in t.RTCPeerConnection.prototype||(t.RTCPeerConnection.prototype.removeStream=function(e){G("removeStream","removeTrack"),this.getSenders().forEach(n=>{n.track&&e.getTracks().includes(n.track)&&this.removeTrack(n)})})}function Ue(t){t.DataChannel&&!t.RTCDataChannel&&(t.RTCDataChannel=t.DataChannel)}function Ne(t){if(!(typeof t=="object"&&t.RTCPeerConnection))return;let e=t.RTCPeerConnection.prototype.addTransceiver;e&&(t.RTCPeerConnection.prototype.addTransceiver=function(){this.setParametersPromises=[];let n=arguments[1]&&arguments[1].sendEncodings;n===void 0&&(n=[]);let r=(n=[...n]).length>0;r&&n.forEach(o=>{if("rid"in o&&!/^[a-z0-9]{0,16}$/i.test(o.rid))throw TypeError("Invalid RID value provided.");if("scaleResolutionDownBy"in o&&!(parseFloat(o.scaleResolutionDownBy)>=1))throw RangeError("scale_resolution_down_by must be >= 1.0");if("maxFramerate"in o&&!(parseFloat(o.maxFramerate)>=0))throw RangeError("max_framerate must be >= 0.0")});let i=e.apply(this,arguments);if(r){let{sender:o}=i,s=o.getParameters();"encodings"in s&&(s.encodings.length!==1||Object.keys(s.encodings[0]).length!==0)||(s.encodings=n,o.sendEncodings=n,this.setParametersPromises.push(o.setParameters(s).then(()=>{delete o.sendEncodings}).catch(()=>{delete o.sendEncodings})))}return i})}function Fe(t){if(!(typeof t=="object"&&t.RTCRtpSender))return;let e=t.RTCRtpSender.prototype.getParameters;e&&(t.RTCRtpSender.prototype.getParameters=function(){let n=e.apply(this,arguments);return"encodings"in n||(n.encodings=[].concat(this.sendEncodings||[{}])),n})}function ze(t){if(!(typeof t=="object"&&t.RTCPeerConnection))return;let e=t.RTCPeerConnection.prototype.createOffer;t.RTCPeerConnection.prototype.createOffer=function(){return this.setParametersPromises&&this.setParametersPromises.length?Promise.all(this.setParametersPromises).then(()=>e.apply(this,arguments)).finally(()=>{this.setParametersPromises=[]}):e.apply(this,arguments)}}function $e(t){if(!(typeof t=="object"&&t.RTCPeerConnection))return;let e=t.RTCPeerConnection.prototype.createAnswer;t.RTCPeerConnection.prototype.createAnswer=function(){return this.setParametersPromises&&this.setParametersPromises.length?Promise.all(this.setParametersPromises).then(()=>e.apply(this,arguments)).finally(()=>{this.setParametersPromises=[]}):e.apply(this,arguments)}}m(g,"shimOnTrack",()=>Oe),m(g,"shimPeerConnection",()=>Le),m(g,"shimSenderGetStats",()=>Ae),m(g,"shimReceiverGetStats",()=>je),m(g,"shimRemoveStream",()=>Be),m(g,"shimRTCDataChannel",()=>Ue),m(g,"shimAddTransceiver",()=>Ne),m(g,"shimGetParameters",()=>Fe),m(g,"shimCreateOffer",()=>ze),m(g,"shimCreateAnswer",()=>$e),m(g,"shimGetUserMedia",()=>Ie),m(g,"shimGetDisplayMedia",()=>Me);var y={};function Ve(t){if(typeof t=="object"&&t.RTCPeerConnection){if("getLocalStreams"in t.RTCPeerConnection.prototype||(t.RTCPeerConnection.prototype.getLocalStreams=function(){return this._localStreams||(this._localStreams=[]),this._localStreams}),!("addStream"in t.RTCPeerConnection.prototype)){let e=t.RTCPeerConnection.prototype.addTrack;t.RTCPeerConnection.prototype.addStream=function(n){this._localStreams||(this._localStreams=[]),this._localStreams.includes(n)||this._localStreams.push(n),n.getAudioTracks().forEach(r=>e.call(this,r,n)),n.getVideoTracks().forEach(r=>e.call(this,r,n))},t.RTCPeerConnection.prototype.addTrack=function(n,...r){return r&&r.forEach(i=>{this._localStreams?this._localStreams.includes(i)||this._localStreams.push(i):this._localStreams=[i]}),e.apply(this,arguments)}}"removeStream"in t.RTCPeerConnection.prototype||(t.RTCPeerConnection.prototype.removeStream=function(e){this._localStreams||(this._localStreams=[]);let n=this._localStreams.indexOf(e);if(n===-1)return;this._localStreams.splice(n,1);let r=e.getTracks();this.getSenders().forEach(i=>{r.includes(i.track)&&this.removeTrack(i)})})}}function Ge(t){if(typeof t=="object"&&t.RTCPeerConnection&&("getRemoteStreams"in t.RTCPeerConnection.prototype||(t.RTCPeerConnection.prototype.getRemoteStreams=function(){return this._remoteStreams?this._remoteStreams:[]}),!("onaddstream"in t.RTCPeerConnection.prototype))){Object.defineProperty(t.RTCPeerConnection.prototype,"onaddstream",{get(){return this._onaddstream},set(n){this._onaddstream&&(this.removeEventListener("addstream",this._onaddstream),this.removeEventListener("track",this._onaddstreampoly)),this.addEventListener("addstream",this._onaddstream=n),this.addEventListener("track",this._onaddstreampoly=r=>{r.streams.forEach(i=>{if(this._remoteStreams||(this._remoteStreams=[]),this._remoteStreams.includes(i))return;this._remoteStreams.push(i);let o=new Event("addstream");o.stream=i,this.dispatchEvent(o)})})}});let e=t.RTCPeerConnection.prototype.setRemoteDescription;t.RTCPeerConnection.prototype.setRemoteDescription=function(){let n=this;return this._onaddstreampoly||this.addEventListener("track",this._onaddstreampoly=function(r){r.streams.forEach(i=>{if(n._remoteStreams||(n._remoteStreams=[]),n._remoteStreams.indexOf(i)>=0)return;n._remoteStreams.push(i);let o=new Event("addstream");o.stream=i,n.dispatchEvent(o)})}),e.apply(n,arguments)}}}function Je(t){if(typeof t!="object"||!t.RTCPeerConnection)return;let e=t.RTCPeerConnection.prototype,n=e.createOffer,r=e.createAnswer,i=e.setLocalDescription,o=e.setRemoteDescription,s=e.addIceCandidate;e.createOffer=function(a,p){let l=arguments.length>=2?arguments[2]:arguments[0],h=n.apply(this,[l]);return p?(h.then(a,p),Promise.resolve()):h},e.createAnswer=function(a,p){let l=arguments.length>=2?arguments[2]:arguments[0],h=r.apply(this,[l]);return p?(h.then(a,p),Promise.resolve()):h};let c=function(a,p,l){let h=i.apply(this,[a]);return l?(h.then(p,l),Promise.resolve()):h};e.setLocalDescription=c,e.setRemoteDescription=c=function(a,p,l){let h=o.apply(this,[a]);return l?(h.then(p,l),Promise.resolve()):h},e.addIceCandidate=function(a,p,l){let h=s.apply(this,[a]);return l?(h.then(p,l),Promise.resolve()):h}}function We(t){let e=t&&t.navigator;if(e.mediaDevices&&e.mediaDevices.getUserMedia){let n=e.mediaDevices,r=n.getUserMedia.bind(n);e.mediaDevices.getUserMedia=i=>r(ae(i))}!e.getUserMedia&&e.mediaDevices&&e.mediaDevices.getUserMedia&&(e.getUserMedia=(function(n,r,i){e.mediaDevices.getUserMedia(n).then(r,i)}).bind(e))}function ae(t){return t&&t.video!==void 0?Object.assign({},t,{video:(function e(n){return ie(n)?Object.keys(n).reduce(function(r,i){let o=ie(n[i]),s=o?e(n[i]):n[i],c=o&&!Object.keys(s).length;return s===void 0||c?r:Object.assign(r,{[i]:s})},{}):n})(t.video)}):t}function Ye(t){if(!t.RTCPeerConnection)return;let e=t.RTCPeerConnection;t.RTCPeerConnection=function(n,r){if(n&&n.iceServers){let i=[];for(let o=0;o<n.iceServers.length;o++){let s=n.iceServers[o];s.urls===void 0&&s.url?(G("RTCIceServer.url","RTCIceServer.urls"),(s=JSON.parse(JSON.stringify(s))).urls=s.url,delete s.url,i.push(s)):i.push(n.iceServers[o])}n.iceServers=i}return new e(n,r)},t.RTCPeerConnection.prototype=e.prototype,"generateCertificate"in e&&Object.defineProperty(t.RTCPeerConnection,"generateCertificate",{get:()=>e.generateCertificate})}function He(t){typeof t=="object"&&t.RTCTrackEvent&&"receiver"in t.RTCTrackEvent.prototype&&!("transceiver"in t.RTCTrackEvent.prototype)&&Object.defineProperty(t.RTCTrackEvent.prototype,"transceiver",{get(){return{receiver:this.receiver}}})}function Ke(t){let e=t.RTCPeerConnection.prototype.createOffer;t.RTCPeerConnection.prototype.createOffer=function(n){if(n){n.offerToReceiveAudio!==void 0&&(n.offerToReceiveAudio=!!n.offerToReceiveAudio);let r=this.getTransceivers().find(o=>o.receiver.track.kind==="audio");n.offerToReceiveAudio===!1&&r?r.direction==="sendrecv"?r.setDirection?r.setDirection("sendonly"):r.direction="sendonly":r.direction==="recvonly"&&(r.setDirection?r.setDirection("inactive"):r.direction="inactive"):n.offerToReceiveAudio!==!0||r||this.addTransceiver("audio",{direction:"recvonly"}),n.offerToReceiveVideo!==void 0&&(n.offerToReceiveVideo=!!n.offerToReceiveVideo);let i=this.getTransceivers().find(o=>o.receiver.track.kind==="video");n.offerToReceiveVideo===!1&&i?i.direction==="sendrecv"?i.setDirection?i.setDirection("sendonly"):i.direction="sendonly":i.direction==="recvonly"&&(i.setDirection?i.setDirection("inactive"):i.direction="inactive"):n.offerToReceiveVideo!==!0||i||this.addTransceiver("video",{direction:"recvonly"})}return e.apply(this,arguments)}}function Xe(t){typeof t!="object"||t.AudioContext||(t.AudioContext=t.webkitAudioContext)}m(y,"shimLocalStreamsAPI",()=>Ve),m(y,"shimRemoteStreamsAPI",()=>Ge),m(y,"shimCallbacksAPI",()=>Je),m(y,"shimGetUserMedia",()=>We),m(y,"shimConstraints",()=>ae),m(y,"shimRTCIceServerUrls",()=>Ye),m(y,"shimTrackEventTransceiver",()=>He),m(y,"shimCreateOfferLegacy",()=>Ke),m(y,"shimAudioContext",()=>Xe);var P={};m(P,"shimRTCIceCandidate",()=>U),m(P,"shimRTCIceCandidateRelayProtocol",()=>J),m(P,"shimMaxMessageSize",()=>N),m(P,"shimSendThrowTypeError",()=>F),m(P,"shimConnectionState",()=>W),m(P,"removeExtmapAllowMixed",()=>Y),m(P,"shimAddIceCandidateNullOrEmpty",()=>z),m(P,"shimParameterlessSetLocalDescription",()=>$);var E={};let d={};function U(t){if(!t.RTCIceCandidate||t.RTCIceCandidate&&"foundation"in t.RTCIceCandidate.prototype)return;let e=t.RTCIceCandidate;t.RTCIceCandidate=function(n){if(typeof n=="object"&&n.candidate&&n.candidate.indexOf("a=")===0&&((n=JSON.parse(JSON.stringify(n))).candidate=n.candidate.substring(2)),n.candidate&&n.candidate.length){let r=new e(n),i=M(E).parseCandidate(n.candidate);for(let o in i)o in r||Object.defineProperty(r,o,{value:i[o]});return r.toJSON=function(){return{candidate:r.candidate,sdpMid:r.sdpMid,sdpMLineIndex:r.sdpMLineIndex,usernameFragment:r.usernameFragment}},r}return new e(n)},t.RTCIceCandidate.prototype=e.prototype,w(t,"icecandidate",n=>(n.candidate&&Object.defineProperty(n,"candidate",{value:new t.RTCIceCandidate(n.candidate),writable:"false"}),n))}function J(t){!t.RTCIceCandidate||t.RTCIceCandidate&&"relayProtocol"in t.RTCIceCandidate.prototype||w(t,"icecandidate",e=>{if(e.candidate){let n=M(E).parseCandidate(e.candidate.candidate);n.type==="relay"&&(e.candidate.relayProtocol={0:"tls",1:"tcp",2:"udp"}[n.priority>>24])}return e})}function N(t,e){if(!t.RTCPeerConnection)return;"sctp"in t.RTCPeerConnection.prototype||Object.defineProperty(t.RTCPeerConnection.prototype,"sctp",{get(){return this._sctp===void 0?null:this._sctp}});let n=function(c){if(!c||!c.sdp)return!1;let a=M(E).splitSections(c.sdp);return a.shift(),a.some(p=>{let l=M(E).parseMLine(p);return l&&l.kind==="application"&&l.protocol.indexOf("SCTP")!==-1})},r=function(c){let a=c.sdp.match(/mozilla...THIS_IS_SDPARTA-(\d+)/);if(a===null||a.length<2)return-1;let p=parseInt(a[1],10);return p!=p?-1:p},i=function(c){let a=65536;return e.browser==="firefox"&&(a=e.version<57?c===-1?16384:2147483637:e.version<60?e.version===57?65535:65536:2147483637),a},o=function(c,a){let p=65536;e.browser==="firefox"&&e.version===57&&(p=65535);let l=M(E).matchPrefix(c.sdp,"a=max-message-size:");return l.length>0?p=parseInt(l[0].substring(19),10):e.browser==="firefox"&&a!==-1&&(p=2147483637),p},s=t.RTCPeerConnection.prototype.setRemoteDescription;t.RTCPeerConnection.prototype.setRemoteDescription=function(){if(this._sctp=null,e.browser==="chrome"&&e.version>=76){let{sdpSemantics:c}=this.getConfiguration();c==="plan-b"&&Object.defineProperty(this,"sctp",{get(){return this._sctp===void 0?null:this._sctp},enumerable:!0,configurable:!0})}if(n(arguments[0])){let c,a=r(arguments[0]),p=i(a),l=o(arguments[0],a);c=p===0&&l===0?Number.POSITIVE_INFINITY:p===0||l===0?Math.max(p,l):Math.min(p,l);let h={};Object.defineProperty(h,"maxMessageSize",{get:()=>c}),this._sctp=h}return s.apply(this,arguments)}}function F(t){if(!(t.RTCPeerConnection&&"createDataChannel"in t.RTCPeerConnection.prototype))return;function e(r,i){let o=r.send;r.send=function(){let s=arguments[0],c=s.length||s.size||s.byteLength;if(r.readyState==="open"&&i.sctp&&c>i.sctp.maxMessageSize)throw TypeError("Message too large (can send a maximum of "+i.sctp.maxMessageSize+" bytes)");return o.apply(r,arguments)}}let n=t.RTCPeerConnection.prototype.createDataChannel;t.RTCPeerConnection.prototype.createDataChannel=function(){let r=n.apply(this,arguments);return e(r,this),r},w(t,"datachannel",r=>(e(r.channel,r.target),r))}function W(t){if(!t.RTCPeerConnection||"connectionState"in t.RTCPeerConnection.prototype)return;let e=t.RTCPeerConnection.prototype;Object.defineProperty(e,"connectionState",{get(){return{completed:"connected",checking:"connecting"}[this.iceConnectionState]||this.iceConnectionState},enumerable:!0,configurable:!0}),Object.defineProperty(e,"onconnectionstatechange",{get(){return this._onconnectionstatechange||null},set(n){this._onconnectionstatechange&&(this.removeEventListener("connectionstatechange",this._onconnectionstatechange),delete this._onconnectionstatechange),n&&this.addEventListener("connectionstatechange",this._onconnectionstatechange=n)},enumerable:!0,configurable:!0}),["setLocalDescription","setRemoteDescription"].forEach(n=>{let r=e[n];e[n]=function(){return this._connectionstatechangepoly||(this._connectionstatechangepoly=i=>{let o=i.target;if(o._lastConnectionState!==o.connectionState){o._lastConnectionState=o.connectionState;let s=new Event("connectionstatechange",i);o.dispatchEvent(s)}return i},this.addEventListener("iceconnectionstatechange",this._connectionstatechangepoly)),r.apply(this,arguments)}})}function Y(t,e){if(!t.RTCPeerConnection||e.browser==="chrome"&&e.version>=71||e.browser==="safari"&&e.version>=605)return;let n=t.RTCPeerConnection.prototype.setRemoteDescription;t.RTCPeerConnection.prototype.setRemoteDescription=function(r){if(r&&r.sdp&&r.sdp.indexOf(`
-a=extmap-allow-mixed`)!==-1){let i=r.sdp.split(`
-`).filter(o=>o.trim()!=="a=extmap-allow-mixed").join(`
-`);t.RTCSessionDescription&&r instanceof t.RTCSessionDescription?arguments[0]=new t.RTCSessionDescription({type:r.type,sdp:i}):r.sdp=i}return n.apply(this,arguments)}}function z(t,e){if(!(t.RTCPeerConnection&&t.RTCPeerConnection.prototype))return;let n=t.RTCPeerConnection.prototype.addIceCandidate;n&&n.length!==0&&(t.RTCPeerConnection.prototype.addIceCandidate=function(){return arguments[0]?(e.browser==="chrome"&&e.version<78||e.browser==="firefox"&&e.version<68||e.browser==="safari")&&arguments[0]&&arguments[0].candidate===""?Promise.resolve():n.apply(this,arguments):(arguments[1]&&arguments[1].apply(null),Promise.resolve())})}function $(t,e){if(!(t.RTCPeerConnection&&t.RTCPeerConnection.prototype))return;let n=t.RTCPeerConnection.prototype.setLocalDescription;n&&n.length!==0&&(t.RTCPeerConnection.prototype.setLocalDescription=function(){let r=arguments[0]||{};if(typeof r!="object"||r.type&&r.sdp)return n.apply(this,arguments);if(!(r={type:r.type,sdp:r.sdp}).type)switch(this.signalingState){case"stable":case"have-local-offer":case"have-remote-pranswer":r.type="offer";break;default:r.type="answer"}return r.sdp||r.type!=="offer"&&r.type!=="answer"?n.apply(this,[r]):(r.type==="offer"?this.createOffer:this.createAnswer).apply(this).then(i=>n.apply(this,[i]))})}d.generateIdentifier=function(){return Math.random().toString(36).substring(2,12)},d.localCName=d.generateIdentifier(),d.splitLines=function(t){return t.trim().split(`
-`).map(e=>e.trim())},d.splitSections=function(t){return t.split(`
-m=`).map((e,n)=>(n>0?"m="+e:e).trim()+`\r
-`)},d.getDescription=function(t){let e=d.splitSections(t);return e&&e[0]},d.getMediaSections=function(t){let e=d.splitSections(t);return e.shift(),e},d.matchPrefix=function(t,e){return d.splitLines(t).filter(n=>n.indexOf(e)===0)},d.parseCandidate=function(t){let e,n={foundation:(e=t.indexOf("a=candidate:")===0?t.substring(12).split(" "):t.substring(10).split(" "))[0],component:{1:"rtp",2:"rtcp"}[e[1]]||e[1],protocol:e[2].toLowerCase(),priority:parseInt(e[3],10),ip:e[4],address:e[4],port:parseInt(e[5],10),type:e[7]};for(let r=8;r<e.length;r+=2)switch(e[r]){case"raddr":n.relatedAddress=e[r+1];break;case"rport":n.relatedPort=parseInt(e[r+1],10);break;case"tcptype":n.tcpType=e[r+1];break;case"ufrag":n.ufrag=e[r+1],n.usernameFragment=e[r+1];break;default:n[e[r]]===void 0&&(n[e[r]]=e[r+1])}return n},d.writeCandidate=function(t){let e=[];e.push(t.foundation);let n=t.component;n==="rtp"?e.push(1):n==="rtcp"?e.push(2):e.push(n),e.push(t.protocol.toUpperCase()),e.push(t.priority),e.push(t.address||t.ip),e.push(t.port);let r=t.type;return e.push("typ"),e.push(r),r!=="host"&&t.relatedAddress&&t.relatedPort&&(e.push("raddr"),e.push(t.relatedAddress),e.push("rport"),e.push(t.relatedPort)),t.tcpType&&t.protocol.toLowerCase()==="tcp"&&(e.push("tcptype"),e.push(t.tcpType)),(t.usernameFragment||t.ufrag)&&(e.push("ufrag"),e.push(t.usernameFragment||t.ufrag)),"candidate:"+e.join(" ")},d.parseIceOptions=function(t){return t.substring(14).split(" ")},d.parseRtpMap=function(t){let e=t.substring(9).split(" "),n={payloadType:parseInt(e.shift(),10)};return n.name=(e=e[0].split("/"))[0],n.clockRate=parseInt(e[1],10),n.channels=e.length===3?parseInt(e[2],10):1,n.numChannels=n.channels,n},d.writeRtpMap=function(t){let e=t.payloadType;t.preferredPayloadType!==void 0&&(e=t.preferredPayloadType);let n=t.channels||t.numChannels||1;return"a=rtpmap:"+e+" "+t.name+"/"+t.clockRate+(n!==1?"/"+n:"")+`\r
-`},d.parseExtmap=function(t){let e=t.substring(9).split(" ");return{id:parseInt(e[0],10),direction:e[0].indexOf("/")>0?e[0].split("/")[1]:"sendrecv",uri:e[1],attributes:e.slice(2).join(" ")}},d.writeExtmap=function(t){return"a=extmap:"+(t.id||t.preferredId)+(t.direction&&t.direction!=="sendrecv"?"/"+t.direction:"")+" "+t.uri+(t.attributes?" "+t.attributes:"")+`\r
-`},d.parseFmtp=function(t){let e,n={},r=t.substring(t.indexOf(" ")+1).split(";");for(let i=0;i<r.length;i++)n[(e=r[i].trim().split("="))[0].trim()]=e[1];return n},d.writeFmtp=function(t){let e="",n=t.payloadType;if(t.preferredPayloadType!==void 0&&(n=t.preferredPayloadType),t.parameters&&Object.keys(t.parameters).length){let r=[];Object.keys(t.parameters).forEach(i=>{t.parameters[i]!==void 0?r.push(i+"="+t.parameters[i]):r.push(i)}),e+="a=fmtp:"+n+" "+r.join(";")+`\r
-`}return e},d.parseRtcpFb=function(t){let e=t.substring(t.indexOf(" ")+1).split(" ");return{type:e.shift(),parameter:e.join(" ")}},d.writeRtcpFb=function(t){let e="",n=t.payloadType;return t.preferredPayloadType!==void 0&&(n=t.preferredPayloadType),t.rtcpFeedback&&t.rtcpFeedback.length&&t.rtcpFeedback.forEach(r=>{e+="a=rtcp-fb:"+n+" "+r.type+(r.parameter&&r.parameter.length?" "+r.parameter:"")+`\r
-`}),e},d.parseSsrcMedia=function(t){let e=t.indexOf(" "),n={ssrc:parseInt(t.substring(7,e),10)},r=t.indexOf(":",e);return r>-1?(n.attribute=t.substring(e+1,r),n.value=t.substring(r+1)):n.attribute=t.substring(e+1),n},d.parseSsrcGroup=function(t){let e=t.substring(13).split(" ");return{semantics:e.shift(),ssrcs:e.map(n=>parseInt(n,10))}},d.getMid=function(t){let e=d.matchPrefix(t,"a=mid:")[0];if(e)return e.substring(6)},d.parseFingerprint=function(t){let e=t.substring(14).split(" ");return{algorithm:e[0].toLowerCase(),value:e[1].toUpperCase()}},d.getDtlsParameters=function(t,e){return{role:"auto",fingerprints:d.matchPrefix(t+e,"a=fingerprint:").map(d.parseFingerprint)}},d.writeDtlsParameters=function(t,e){let n="a=setup:"+e+`\r
-`;return t.fingerprints.forEach(r=>{n+="a=fingerprint:"+r.algorithm+" "+r.value+`\r
-`}),n},d.parseCryptoLine=function(t){let e=t.substring(9).split(" ");return{tag:parseInt(e[0],10),cryptoSuite:e[1],keyParams:e[2],sessionParams:e.slice(3)}},d.writeCryptoLine=function(t){return"a=crypto:"+t.tag+" "+t.cryptoSuite+" "+(typeof t.keyParams=="object"?d.writeCryptoKeyParams(t.keyParams):t.keyParams)+(t.sessionParams?" "+t.sessionParams.join(" "):"")+`\r
-`},d.parseCryptoKeyParams=function(t){if(t.indexOf("inline:")!==0)return null;let e=t.substring(7).split("|");return{keyMethod:"inline",keySalt:e[0],lifeTime:e[1],mkiValue:e[2]?e[2].split(":")[0]:void 0,mkiLength:e[2]?e[2].split(":")[1]:void 0}},d.writeCryptoKeyParams=function(t){return t.keyMethod+":"+t.keySalt+(t.lifeTime?"|"+t.lifeTime:"")+(t.mkiValue&&t.mkiLength?"|"+t.mkiValue+":"+t.mkiLength:"")},d.getCryptoParameters=function(t,e){return d.matchPrefix(t+e,"a=crypto:").map(d.parseCryptoLine)},d.getIceParameters=function(t,e){let n=d.matchPrefix(t+e,"a=ice-ufrag:")[0],r=d.matchPrefix(t+e,"a=ice-pwd:")[0];return n&&r?{usernameFragment:n.substring(12),password:r.substring(10)}:null},d.writeIceParameters=function(t){let e="a=ice-ufrag:"+t.usernameFragment+`\r
-a=ice-pwd:`+t.password+`\r
-`;return t.iceLite&&(e+=`a=ice-lite\r
-`),e},d.parseRtpParameters=function(t){let e={codecs:[],headerExtensions:[],fecMechanisms:[],rtcp:[]},n=d.splitLines(t)[0].split(" ");e.profile=n[2];for(let i=3;i<n.length;i++){let o=n[i],s=d.matchPrefix(t,"a=rtpmap:"+o+" ")[0];if(s){let c=d.parseRtpMap(s),a=d.matchPrefix(t,"a=fmtp:"+o+" ");switch(c.parameters=a.length?d.parseFmtp(a[0]):{},c.rtcpFeedback=d.matchPrefix(t,"a=rtcp-fb:"+o+" ").map(d.parseRtcpFb),e.codecs.push(c),c.name.toUpperCase()){case"RED":case"ULPFEC":e.fecMechanisms.push(c.name.toUpperCase())}}}d.matchPrefix(t,"a=extmap:").forEach(i=>{e.headerExtensions.push(d.parseExtmap(i))});let r=d.matchPrefix(t,"a=rtcp-fb:* ").map(d.parseRtcpFb);return e.codecs.forEach(i=>{r.forEach(o=>{i.rtcpFeedback.find(s=>s.type===o.type&&s.parameter===o.parameter)||i.rtcpFeedback.push(o)})}),e},d.writeRtpDescription=function(t,e){let n="";n+="m="+t+" ",n+=e.codecs.length>0?"9":"0",n+=" "+(e.profile||"UDP/TLS/RTP/SAVPF")+" ",n+=e.codecs.map(i=>i.preferredPayloadType!==void 0?i.preferredPayloadType:i.payloadType).join(" ")+`\r
-`,n+=`c=IN IP4 0.0.0.0\r
-`,n+=`a=rtcp:9 IN IP4 0.0.0.0\r
-`,e.codecs.forEach(i=>{n+=d.writeRtpMap(i),n+=d.writeFmtp(i),n+=d.writeRtcpFb(i)});let r=0;return e.codecs.forEach(i=>{i.maxptime>r&&(r=i.maxptime)}),r>0&&(n+="a=maxptime:"+r+`\r
-`),e.headerExtensions&&e.headerExtensions.forEach(i=>{n+=d.writeExtmap(i)}),n},d.parseRtpEncodingParameters=function(t){let e,n=[],r=d.parseRtpParameters(t),i=r.fecMechanisms.indexOf("RED")!==-1,o=r.fecMechanisms.indexOf("ULPFEC")!==-1,s=d.matchPrefix(t,"a=ssrc:").map(l=>d.parseSsrcMedia(l)).filter(l=>l.attribute==="cname"),c=s.length>0&&s[0].ssrc,a=d.matchPrefix(t,"a=ssrc-group:FID").map(l=>l.substring(17).split(" ").map(h=>parseInt(h,10)));a.length>0&&a[0].length>1&&a[0][0]===c&&(e=a[0][1]),r.codecs.forEach(l=>{if(l.name.toUpperCase()==="RTX"&&l.parameters.apt){let h={ssrc:c,codecPayloadType:parseInt(l.parameters.apt,10)};c&&e&&(h.rtx={ssrc:e}),n.push(h),i&&((h=JSON.parse(JSON.stringify(h))).fec={ssrc:c,mechanism:o?"red+ulpfec":"red"},n.push(h))}}),n.length===0&&c&&n.push({ssrc:c});let p=d.matchPrefix(t,"b=");return p.length&&(p=p[0].indexOf("b=TIAS:")===0?parseInt(p[0].substring(7),10):p[0].indexOf("b=AS:")===0?950*parseInt(p[0].substring(5),10)-16e3:void 0,n.forEach(l=>{l.maxBitrate=p})),n},d.parseRtcpParameters=function(t){let e={},n=d.matchPrefix(t,"a=ssrc:").map(i=>d.parseSsrcMedia(i)).filter(i=>i.attribute==="cname")[0];n&&(e.cname=n.value,e.ssrc=n.ssrc);let r=d.matchPrefix(t,"a=rtcp-rsize");return e.reducedSize=r.length>0,e.compound=r.length===0,e.mux=d.matchPrefix(t,"a=rtcp-mux").length>0,e},d.writeRtcpParameters=function(t){let e="";return t.reducedSize&&(e+=`a=rtcp-rsize\r
-`),t.mux&&(e+=`a=rtcp-mux\r
-`),t.ssrc!==void 0&&t.cname&&(e+="a=ssrc:"+t.ssrc+" cname:"+t.cname+`\r
-`),e},d.parseMsid=function(t){let e,n=d.matchPrefix(t,"a=msid:");if(n.length===1)return{stream:(e=n[0].substring(7).split(" "))[0],track:e[1]};let r=d.matchPrefix(t,"a=ssrc:").map(i=>d.parseSsrcMedia(i)).filter(i=>i.attribute==="msid");if(r.length>0)return{stream:(e=r[0].value.split(" "))[0],track:e[1]}},d.parseSctpDescription=function(t){let e,n=d.parseMLine(t),r=d.matchPrefix(t,"a=max-message-size:");r.length>0&&(e=parseInt(r[0].substring(19),10)),isNaN(e)&&(e=65536);let i=d.matchPrefix(t,"a=sctp-port:");if(i.length>0)return{port:parseInt(i[0].substring(12),10),protocol:n.fmt,maxMessageSize:e};let o=d.matchPrefix(t,"a=sctpmap:");if(o.length>0){let s=o[0].substring(10).split(" ");return{port:parseInt(s[0],10),protocol:s[1],maxMessageSize:e}}},d.writeSctpDescription=function(t,e){let n=[];return n=t.protocol!=="DTLS/SCTP"?["m="+t.kind+" 9 "+t.protocol+" "+e.protocol+`\r
-`,`c=IN IP4 0.0.0.0\r
-`,"a=sctp-port:"+e.port+`\r
-`]:["m="+t.kind+" 9 "+t.protocol+" "+e.port+`\r
-`,`c=IN IP4 0.0.0.0\r
-`,"a=sctpmap:"+e.port+" "+e.protocol+` 65535\r
-`],e.maxMessageSize!==void 0&&n.push("a=max-message-size:"+e.maxMessageSize+`\r
-`),n.join("")},d.generateSessionId=function(){return Math.random().toString().substr(2,22)},d.writeSessionBoilerplate=function(t,e,n){return`v=0\r
-o=`+(n||"thisisadapterortc")+" "+(t||d.generateSessionId())+" "+(e!==void 0?e:2)+` IN IP4 127.0.0.1\r
-s=-\r
-t=0 0\r
-`},d.getDirection=function(t,e){let n=d.splitLines(t);for(let r=0;r<n.length;r++)switch(n[r]){case"a=sendrecv":case"a=sendonly":case"a=recvonly":case"a=inactive":return n[r].substring(2)}return e?d.getDirection(e):"sendrecv"},d.getKind=function(t){return d.splitLines(t)[0].split(" ")[0].substring(2)},d.isRejected=function(t){return t.split(" ",2)[1]==="0"},d.parseMLine=function(t){let e=d.splitLines(t)[0].substring(2).split(" ");return{kind:e[0],port:parseInt(e[1],10),protocol:e[2],fmt:e.slice(3).join(" ")}},d.parseOLine=function(t){let e=d.matchPrefix(t,"o=")[0].substring(2).split(" ");return{username:e[0],sessionId:e[1],sessionVersion:parseInt(e[2],10),netType:e[3],addressType:e[4],address:e[5]}},d.isValidSDP=function(t){if(typeof t!="string"||t.length===0)return!1;let e=d.splitLines(t);for(let n=0;n<e.length;n++)if(e[n].length<2||e[n].charAt(1)!=="=")return!1;return!0},E=d;let ce=(function({window:t}={},e={shimChrome:!0,shimFirefox:!0,shimSafari:!0}){let n=(function(i){let o={browser:null,version:null};if(i===void 0||!i.navigator||!i.navigator.userAgent)return o.browser="Not a browser.",o;let{navigator:s}=i;if(s.userAgentData&&s.userAgentData.brands){let c=s.userAgentData.brands.find(a=>a.brand==="Chromium");if(c)return{browser:"chrome",version:parseInt(c.version,10)}}return s.mozGetUserMedia?(o.browser="firefox",o.version=B(s.userAgent,/Firefox\/(\d+)\./,1)):s.webkitGetUserMedia||i.isSecureContext===!1&&i.webkitRTCPeerConnection?(o.browser="chrome",o.version=B(s.userAgent,/Chrom(e|ium)\/(\d+)\./,2)):i.RTCPeerConnection&&s.userAgent.match(/AppleWebKit\/(\d+)\./)?(o.browser="safari",o.version=B(s.userAgent,/AppleWebKit\/(\d+)\./,1),o.supportsUnifiedPlan=i.RTCRtpTransceiver&&"currentDirection"in i.RTCRtpTransceiver.prototype):o.browser="Not a supported browser.",o})(t),r={browserDetails:n,commonShim:P,extractVersion:B,disableLog:be,disableWarnings:Te,sdp:E};switch(n.browser){case"chrome":if(!_||!_.shimPeerConnection||!e.shimChrome){R("Chrome shim is not included in this adapter release.");break}if(n.version===null){R("Chrome shim can not determine version, not shimming.");break}R("adapter.js shimming chrome."),r.browserShim=_,z(t,n),$(t,n),_.shimGetUserMedia(t,n),_.shimMediaStream(t,n),_.shimPeerConnection(t,n),_.shimOnTrack(t,n),_.shimAddTrackRemoveTrack(t,n),_.shimGetSendersWithDtmf(t,n),_.shimSenderReceiverGetStats(t,n),_.fixNegotiationNeeded(t,n),U(t,n),J(t,n),W(t,n),N(t,n),F(t,n),Y(t,n);break;case"firefox":if(!g||!g.shimPeerConnection||!e.shimFirefox){R("Firefox shim is not included in this adapter release.");break}R("adapter.js shimming firefox."),r.browserShim=g,z(t,n),$(t,n),g.shimGetUserMedia(t,n),g.shimPeerConnection(t,n),g.shimOnTrack(t,n),g.shimRemoveStream(t,n),g.shimSenderGetStats(t,n),g.shimReceiverGetStats(t,n),g.shimRTCDataChannel(t,n),g.shimAddTransceiver(t,n),g.shimGetParameters(t,n),g.shimCreateOffer(t,n),g.shimCreateAnswer(t,n),U(t,n),W(t,n),N(t,n),F(t,n);break;case"safari":if(!y||!e.shimSafari){R("Safari shim is not included in this adapter release.");break}R("adapter.js shimming safari."),r.browserShim=y,z(t,n),$(t,n),y.shimRTCIceServerUrls(t,n),y.shimCreateOfferLegacy(t,n),y.shimCallbacksAPI(t,n),y.shimLocalStreamsAPI(t,n),y.shimRemoteStreamsAPI(t,n),y.shimTrackEventTransceiver(t,n),y.shimGetUserMedia(t,n),y.shimAudioContext(t,n),U(t,n),J(t,n),N(t,n),F(t,n),Y(t,n);break;default:R("Unsupported browser!")}return r})({window:typeof window=="undefined"?void 0:window}),H=ce.default||ce,O=new class{isWebRTCSupported(){return typeof RTCPeerConnection!="undefined"}isBrowserSupported(){let t=this.getBrowser(),e=this.getVersion();return!!this.supportedBrowsers.includes(t)&&(t==="chrome"?e>=this.minChromeVersion:t==="firefox"?e>=this.minFirefoxVersion:t==="safari"&&!this.isIOS&&e>=this.minSafariVersion)}getBrowser(){return H.browserDetails.browser}getVersion(){return H.browserDetails.version||0}isUnifiedPlanSupported(){let t,e=this.getBrowser(),n=H.browserDetails.version||0;if(e==="chrome"&&n<this.minChromeVersion)return!1;if(e==="firefox"&&n>=this.minFirefoxVersion)return!0;if(!window.RTCRtpTransceiver||!("currentDirection"in RTCRtpTransceiver.prototype))return!1;let r=!1;try{(t=new RTCPeerConnection).addTransceiver("audio"),r=!0}catch{}finally{t&&t.close()}return r}toString(){return`Supports:
-    browser:${this.getBrowser()}
-    version:${this.getVersion()}
-    isIOS:${this.isIOS}
-    isWebRTCSupported:${this.isWebRTCSupported()}
-    isBrowserSupported:${this.isBrowserSupported()}
-    isUnifiedPlanSupported:${this.isUnifiedPlanSupported()}`}constructor(){this.isIOS=typeof navigator!="undefined"&&["iPad","iPhone","iPod"].includes(navigator.platform),this.supportedBrowsers=["firefox","chrome","safari"],this.minFirefoxVersion=59,this.minChromeVersion=72,this.minSafariVersion=605}},Qe=t=>!t||/^[A-Za-z0-9]+(?:[ _-][A-Za-z0-9]+)*$/.test(t),pe=()=>Math.random().toString(36).slice(2),de={iceServers:[{urls:"stun:stun.l.google.com:19302"},{urls:["turn:eu-0.turn.peerjs.com:3478","turn:us-0.turn.peerjs.com:3478"],username:"peerjs",credential:"peerjsp"}],sdpSemantics:"unified-plan"},b=new class extends Z{noop(){}blobToArrayBuffer(t,e){let n=new FileReader;return n.onload=function(r){r.target&&e(r.target.result)},n.readAsArrayBuffer(t),n}binaryStringToArrayBuffer(t){let e=new Uint8Array(t.length);for(let n=0;n<t.length;n++)e[n]=255&t.charCodeAt(n);return e.buffer}isSecure(){return location.protocol==="https:"}constructor(...t){super(...t),this.CLOUD_HOST="0.peerjs.com",this.CLOUD_PORT=443,this.chunkedBrowsers={Chrome:1,chrome:1},this.defaultConfig=de,this.browser=O.getBrowser(),this.browserVersion=O.getVersion(),this.pack=te,this.unpack=ee,this.supports=(function(){let e,n={browser:O.isBrowserSupported(),webRTC:O.isWebRTCSupported(),audioVideo:!1,data:!1,binaryBlob:!1,reliable:!1};if(!n.webRTC)return n;try{let r;e=new RTCPeerConnection(de),n.audioVideo=!0;try{r=e.createDataChannel("_PEERJSTEST",{ordered:!0}),n.data=!0,n.reliable=!!r.ordered;try{r.binaryType="blob",n.binaryBlob=!O.isIOS}catch{}}catch{}finally{r&&r.close()}}catch{}finally{e&&e.close()}return n})(),this.validateId=Qe,this.randomToken=pe}};var u=new class{get logLevel(){return this._logLevel}set logLevel(t){this._logLevel=t}log(...t){this._logLevel>=3&&this._print(3,...t)}warn(...t){this._logLevel>=2&&this._print(2,...t)}error(...t){this._logLevel>=1&&this._print(1,...t)}setLogFunction(t){this._print=t}_print(t,...e){let n=["PeerJS: ",...e];for(let r in n)n[r]instanceof Error&&(n[r]="("+n[r].name+") "+n[r].message);t>=3?console.log(...n):t>=2?console.warn("WARNING",...n):t>=1&&console.error("ERROR",...n)}constructor(){this._logLevel=0}},K={},qe=Object.prototype.hasOwnProperty,T="~";function L(){}function Ze(t,e,n){this.fn=t,this.context=e,this.once=n||!1}function le(t,e,n,r,i){if(typeof n!="function")throw TypeError("The listener must be a function");var o=new Ze(n,r||t,i),s=T?T+e:e;return t._events[s]?t._events[s].fn?t._events[s]=[t._events[s],o]:t._events[s].push(o):(t._events[s]=o,t._eventsCount++),t}function V(t,e){--t._eventsCount==0?t._events=new L:delete t._events[e]}function v(){this._events=new L,this._eventsCount=0}Object.create&&(L.prototype=Object.create(null),new L().__proto__||(T=!1)),v.prototype.eventNames=function(){var t,e,n=[];if(this._eventsCount===0)return n;for(e in t=this._events)qe.call(t,e)&&n.push(T?e.slice(1):e);return Object.getOwnPropertySymbols?n.concat(Object.getOwnPropertySymbols(t)):n},v.prototype.listeners=function(t){var e=T?T+t:t,n=this._events[e];if(!n)return[];if(n.fn)return[n.fn];for(var r=0,i=n.length,o=Array(i);r<i;r++)o[r]=n[r].fn;return o},v.prototype.listenerCount=function(t){var e=T?T+t:t,n=this._events[e];return n?n.fn?1:n.length:0},v.prototype.emit=function(t,e,n,r,i,o){var s=T?T+t:t;if(!this._events[s])return!1;var c,a,p=this._events[s],l=arguments.length;if(p.fn){switch(p.once&&this.removeListener(t,p.fn,void 0,!0),l){case 1:return p.fn.call(p.context),!0;case 2:return p.fn.call(p.context,e),!0;case 3:return p.fn.call(p.context,e,n),!0;case 4:return p.fn.call(p.context,e,n,r),!0;case 5:return p.fn.call(p.context,e,n,r,i),!0;case 6:return p.fn.call(p.context,e,n,r,i,o),!0}for(a=1,c=Array(l-1);a<l;a++)c[a-1]=arguments[a];p.fn.apply(p.context,c)}else{var h,f=p.length;for(a=0;a<f;a++)switch(p[a].once&&this.removeListener(t,p[a].fn,void 0,!0),l){case 1:p[a].fn.call(p[a].context);break;case 2:p[a].fn.call(p[a].context,e);break;case 3:p[a].fn.call(p[a].context,e,n);break;case 4:p[a].fn.call(p[a].context,e,n,r);break;default:if(!c)for(h=1,c=Array(l-1);h<l;h++)c[h-1]=arguments[h];p[a].fn.apply(p[a].context,c)}}return!0},v.prototype.on=function(t,e,n){return le(this,t,e,n,!1)},v.prototype.once=function(t,e,n){return le(this,t,e,n,!0)},v.prototype.removeListener=function(t,e,n,r){var i=T?T+t:t;if(!this._events[i])return this;if(!e)return V(this,i),this;var o=this._events[i];if(o.fn)o.fn!==e||r&&!o.once||n&&o.context!==n||V(this,i);else{for(var s=0,c=[],a=o.length;s<a;s++)(o[s].fn!==e||r&&!o[s].once||n&&o[s].context!==n)&&c.push(o[s]);c.length?this._events[i]=c.length===1?c[0]:c:V(this,i)}return this},v.prototype.removeAllListeners=function(t){var e;return t?(e=T?T+t:t,this._events[e]&&V(this,e)):(this._events=new L,this._eventsCount=0),this},v.prototype.off=v.prototype.removeListener,v.prototype.addListener=v.prototype.on,v.prefixed=T,v.EventEmitter=v,K=v;var x=(function(t){return t.Data="data",t.Media="media",t})({}),C=(function(t){return t.BrowserIncompatible="browser-incompatible",t.Disconnected="disconnected",t.InvalidID="invalid-id",t.InvalidKey="invalid-key",t.Network="network",t.PeerUnavailable="peer-unavailable",t.SslUnavailable="ssl-unavailable",t.ServerError="server-error",t.SocketError="socket-error",t.SocketClosed="socket-closed",t.UnavailableID="unavailable-id",t.WebRTC="webrtc",t})({}),he=(function(t){return t.NegotiationFailed="negotiation-failed",t.ConnectionClosed="connection-closed",t})({}),ue=(function(t){return t.NotOpenYet="not-open-yet",t.MessageToBig="message-too-big",t})({}),X=(function(t){return t.Binary="binary",t.BinaryUTF8="binary-utf8",t.JSON="json",t.None="raw",t})({}),D=(function(t){return t.Message="message",t.Disconnected="disconnected",t.Error="error",t.Close="close",t})({}),S=(function(t){return t.Heartbeat="HEARTBEAT",t.Candidate="CANDIDATE",t.Offer="OFFER",t.Answer="ANSWER",t.Open="OPEN",t.Error="ERROR",t.IdTaken="ID-TAKEN",t.InvalidKey="INVALID-KEY",t.Leave="LEAVE",t.Expire="EXPIRE",t})({});let fe="1.5.5";class et extends K.EventEmitter{start(e,n){this._id=e;let r=`${this._baseUrl}&id=${e}&token=${n}`;!this._socket&&this._disconnected&&(this._socket=new WebSocket(r+"&version="+fe),this._disconnected=!1,this._socket.onmessage=i=>{let o;try{o=JSON.parse(i.data),u.log("Server message received:",o)}catch{u.log("Invalid server message",i.data);return}this.emit(D.Message,o)},this._socket.onclose=i=>{this._disconnected||(u.log("Socket closed.",i),this._cleanup(),this._disconnected=!0,this.emit(D.Disconnected))},this._socket.onopen=()=>{this._disconnected||(this._sendQueuedMessages(),u.log("Socket open"),this._scheduleHeartbeat())})}_scheduleHeartbeat(){this._wsPingTimer=setTimeout(()=>{this._sendHeartbeat()},this.pingInterval)}_sendHeartbeat(){if(!this._wsOpen())return void u.log("Cannot send heartbeat, because socket closed");let e=JSON.stringify({type:S.Heartbeat});this._socket.send(e),this._scheduleHeartbeat()}_wsOpen(){return!!this._socket&&this._socket.readyState===1}_sendQueuedMessages(){let e=[...this._messagesQueue];for(let n of(this._messagesQueue=[],e))this.send(n)}send(e){if(this._disconnected)return;if(!this._id)return void this._messagesQueue.push(e);if(!e.type)return void this.emit(D.Error,"Invalid message");if(!this._wsOpen())return;let n=JSON.stringify(e);this._socket.send(n)}close(){this._disconnected||(this._cleanup(),this._disconnected=!0)}_cleanup(){this._socket&&(this._socket.onopen=this._socket.onmessage=this._socket.onclose=null,this._socket.close(),this._socket=void 0),clearTimeout(this._wsPingTimer)}constructor(e,n,r,i,o,s=5e3){super(),this.pingInterval=s,this._disconnected=!0,this._messagesQueue=[],this._baseUrl=(e?"wss://":"ws://")+n+":"+r+i+"peerjs?key="+o}}class me{startConnection(e){let n=this._startPeerConnection();if(this.connection.peerConnection=n,this.connection.type===x.Media&&e._stream&&this._addTracksToConnection(e._stream,n),e.originator){let r=this.connection,i={ordered:!!e.reliable},o=n.createDataChannel(r.label,i);r._initializeDataChannel(o),this._makeOffer()}else this.handleSDP("OFFER",e.sdp)}_startPeerConnection(){u.log("Creating RTCPeerConnection.");let e=new RTCPeerConnection(this.connection.provider.options.config);return this._setupListeners(e),e}_setupListeners(e){let n=this.connection.peer,r=this.connection.connectionId,i=this.connection.type,o=this.connection.provider;u.log("Listening for ICE candidates."),e.onicecandidate=s=>{s.candidate&&s.candidate.candidate&&(u.log(`Received ICE candidates for ${n}:`,s.candidate),o.socket.send({type:S.Candidate,payload:{candidate:s.candidate,type:i,connectionId:r},dst:n}))},e.oniceconnectionstatechange=()=>{switch(e.iceConnectionState){case"failed":u.log("iceConnectionState is failed, closing connections to "+n),this.connection.emitError(he.NegotiationFailed,"Negotiation of connection to "+n+" failed."),this.connection.close();break;case"closed":u.log("iceConnectionState is closed, closing connections to "+n),this.connection.emitError(he.ConnectionClosed,"Connection to "+n+" closed."),this.connection.close();break;case"disconnected":u.log("iceConnectionState changed to disconnected on the connection with "+n);break;case"completed":e.onicecandidate=()=>{}}this.connection.emit("iceStateChanged",e.iceConnectionState)},u.log("Listening for data channel"),e.ondatachannel=s=>{u.log("Received data channel");let c=s.channel;o.getConnection(n,r)._initializeDataChannel(c)},u.log("Listening for remote stream"),e.ontrack=s=>{u.log("Received remote stream");let c=s.streams[0],a=o.getConnection(n,r);a.type===x.Media&&this._addStreamToMediaConnection(c,a)}}cleanup(){u.log("Cleaning up PeerConnection to "+this.connection.peer);let e=this.connection.peerConnection;if(!e)return;this.connection.peerConnection=null,e.onicecandidate=e.oniceconnectionstatechange=e.ondatachannel=e.ontrack=()=>{};let n=e.signalingState!=="closed",r=!1,i=this.connection.dataChannel;i&&(r=!!i.readyState&&i.readyState!=="closed"),(n||r)&&e.close()}async _makeOffer(){let e=this.connection.peerConnection,n=this.connection.provider;try{let r=await e.createOffer(this.connection.options.constraints);u.log("Created offer."),this.connection.options.sdpTransform&&typeof this.connection.options.sdpTransform=="function"&&(r.sdp=this.connection.options.sdpTransform(r.sdp)||r.sdp);try{await e.setLocalDescription(r),u.log("Set localDescription:",r,`for:${this.connection.peer}`);let i={sdp:r,type:this.connection.type,connectionId:this.connection.connectionId,metadata:this.connection.metadata};if(this.connection.type===x.Data){let o=this.connection;i={...i,label:o.label,reliable:o.reliable,serialization:o.serialization}}n.socket.send({type:S.Offer,payload:i,dst:this.connection.peer})}catch(i){i!="OperationError: Failed to set local offer sdp: Called in wrong state: kHaveRemoteOffer"&&(n.emitError(C.WebRTC,i),u.log("Failed to setLocalDescription, ",i))}}catch(r){n.emitError(C.WebRTC,r),u.log("Failed to createOffer, ",r)}}async _makeAnswer(){let e=this.connection.peerConnection,n=this.connection.provider;try{let r=await e.createAnswer();u.log("Created answer."),this.connection.options.sdpTransform&&typeof this.connection.options.sdpTransform=="function"&&(r.sdp=this.connection.options.sdpTransform(r.sdp)||r.sdp);try{await e.setLocalDescription(r),u.log("Set localDescription:",r,`for:${this.connection.peer}`),n.socket.send({type:S.Answer,payload:{sdp:r,type:this.connection.type,connectionId:this.connection.connectionId},dst:this.connection.peer})}catch(i){n.emitError(C.WebRTC,i),u.log("Failed to setLocalDescription, ",i)}}catch(r){n.emitError(C.WebRTC,r),u.log("Failed to create answer, ",r)}}async handleSDP(e,n){n=new RTCSessionDescription(n);let r=this.connection.peerConnection,i=this.connection.provider;u.log("Setting remote description",n);try{await r.setRemoteDescription(n),u.log(`Set remoteDescription:${e} for:${this.connection.peer}`),e==="OFFER"&&await this._makeAnswer()}catch(o){i.emitError(C.WebRTC,o),u.log("Failed to setRemoteDescription, ",o)}}async handleCandidate(e){u.log("handleCandidate:",e);try{await this.connection.peerConnection.addIceCandidate(e),u.log(`Added ICE candidate for:${this.connection.peer}`)}catch(n){this.connection.provider.emitError(C.WebRTC,n),u.log("Failed to handleCandidate, ",n)}}_addTracksToConnection(e,n){if(u.log(`add tracks from stream ${e.id} to peer connection`),!n.addTrack)return u.error("Your browser does't support RTCPeerConnection#addTrack. Ignored.");e.getTracks().forEach(r=>{n.addTrack(r,e)})}_addStreamToMediaConnection(e,n){u.log(`add stream ${e.id} to media connection ${n.connectionId}`),n.addStream(e)}constructor(e){this.connection=e}}class ge extends K.EventEmitter{emitError(e,n){u.error("Error:",n),this.emit("error",new tt(`${e}`,n))}}class tt extends Error{constructor(e,n){typeof n=="string"?super(n):(super(),Object.assign(this,n)),this.type=e}}class _e extends ge{get open(){return this._open}constructor(e,n,r){super(),this.peer=e,this.provider=n,this.options=r,this._open=!1,this.metadata=r.metadata}}class A extends _e{get type(){return x.Media}get localStream(){return this._localStream}get remoteStream(){return this._remoteStream}_initializeDataChannel(e){this.dataChannel=e,this.dataChannel.onopen=()=>{u.log(`DC#${this.connectionId} dc connection success`),this.emit("willCloseOnRemote")},this.dataChannel.onclose=()=>{u.log(`DC#${this.connectionId} dc closed for:`,this.peer),this.close()}}addStream(e){u.log("Receiving stream",e),this._remoteStream=e,super.emit("stream",e)}handleMessage(e){let n=e.type,r=e.payload;switch(e.type){case S.Answer:this._negotiator.handleSDP(n,r.sdp),this._open=!0;break;case S.Candidate:this._negotiator.handleCandidate(r.candidate);break;default:u.warn(`Unrecognized message type:${n} from peer:${this.peer}`)}}answer(e,n={}){if(this._localStream)return void u.warn("Local stream already exists on this MediaConnection. Are you answering a call twice?");for(let r of(this._localStream=e,n&&n.sdpTransform&&(this.options.sdpTransform=n.sdpTransform),this._negotiator.startConnection({...this.options._payload,_stream:e}),this.provider._getMessages(this.connectionId)))this.handleMessage(r);this._open=!0}close(){this._negotiator&&(this._negotiator.cleanup(),this._negotiator=null),this._localStream=null,this._remoteStream=null,this.provider&&(this.provider._removeConnection(this),this.provider=null),this.options&&this.options._stream&&(this.options._stream=null),this.open&&(this._open=!1,super.emit("close"))}constructor(e,n,r){super(e,n,r),this._localStream=this.options._stream,this.connectionId=this.options.connectionId||A.ID_PREFIX+b.randomToken(),this._negotiator=new me(this),this._localStream&&this._negotiator.startConnection({_stream:this._localStream,originator:!0})}}A.ID_PREFIX="mc_";class nt{_buildRequest(e){let n=this._options.secure?"https":"http",{host:r,port:i,path:o,key:s}=this._options,c=new URL(`${n}://${r}:${i}${o}${s}/${e}`);return c.searchParams.set("ts",`${Date.now()}${Math.random()}`),c.searchParams.set("version",fe),fetch(c.href,{referrerPolicy:this._options.referrerPolicy})}async retrieveId(){try{let e=await this._buildRequest("id");if(e.status!==200)throw Error(`Error. Status:${e.status}`);return e.text()}catch(e){u.error("Error retrieving ID",e);let n="";throw this._options.path==="/"&&this._options.host!==b.CLOUD_HOST&&(n=" If you passed in a `path` to your self-hosted PeerServer, you'll also need to pass in that same path when creating a new Peer."),Error("Could not get an ID from the server."+n)}}async listAllPeers(){try{let e=await this._buildRequest("peers");if(e.status!==200){if(e.status===401){let n="";throw n=this._options.host===b.CLOUD_HOST?"It looks like you're using the cloud server. You can email team@peerjs.com to enable peer listing for your API key.":"You need to enable `allow_discovery` on your self-hosted PeerServer to use this feature.",Error("It doesn't look like you have permission to list peers IDs. "+n)}throw Error(`Error. Status:${e.status}`)}return e.json()}catch(e){throw u.error("Error retrieving list peers",e),Error("Could not get list peers from the server."+e)}}constructor(e){this._options=e}}class I extends _e{get type(){return x.Data}_initializeDataChannel(e){this.dataChannel=e,this.dataChannel.onopen=()=>{u.log(`DC#${this.connectionId} dc connection success`),this._open=!0,this.emit("open")},this.dataChannel.onmessage=n=>{u.log(`DC#${this.connectionId} dc onmessage:`,n.data)},this.dataChannel.onclose=()=>{u.log(`DC#${this.connectionId} dc closed for:`,this.peer),this.close()}}close(e){if(e!=null&&e.flush)return void this.send({__peerData:{type:"close"}});this._negotiator&&(this._negotiator.cleanup(),this._negotiator=null),this.provider&&(this.provider._removeConnection(this),this.provider=null),this.dataChannel&&(this.dataChannel.onopen=null,this.dataChannel.onmessage=null,this.dataChannel.onclose=null,this.dataChannel=null),this.open&&(this._open=!1,super.emit("close"))}send(e,n=!1){return this.open?this._send(e,n):void this.emitError(ue.NotOpenYet,"Connection is not open. You should listen for the `open` event before sending messages.")}async handleMessage(e){let n=e.payload;switch(e.type){case S.Answer:await this._negotiator.handleSDP(e.type,n.sdp);break;case S.Candidate:await this._negotiator.handleCandidate(n.candidate);break;default:u.warn("Unrecognized message type:",e.type,"from peer:",this.peer)}}constructor(e,n,r){super(e,n,r),this.connectionId=this.options.connectionId||I.ID_PREFIX+pe(),this.label=this.options.label||this.connectionId,this.reliable=!!this.options.reliable,this._negotiator=new me(this),this._negotiator.startConnection(this.options._payload||{originator:!0,reliable:this.reliable})}}I.ID_PREFIX="dc_",I.MAX_BUFFERED_AMOUNT=8388608;class Q extends I{get bufferSize(){return this._bufferSize}_initializeDataChannel(e){super._initializeDataChannel(e),this.dataChannel.binaryType="arraybuffer",this.dataChannel.addEventListener("message",n=>this._handleDataMessage(n))}_bufferedSend(e){(this._buffering||!this._trySend(e))&&(this._buffer.push(e),this._bufferSize=this._buffer.length)}_trySend(e){if(!this.open)return!1;if(this.dataChannel.bufferedAmount>I.MAX_BUFFERED_AMOUNT)return this._buffering=!0,setTimeout(()=>{this._buffering=!1,this._tryBuffer()},50),!1;try{this.dataChannel.send(e)}catch(n){return u.error(`DC#:${this.connectionId} Error when sending:`,n),this._buffering=!0,this.close(),!1}return!0}_tryBuffer(){if(!this.open||this._buffer.length===0)return;let e=this._buffer[0];this._trySend(e)&&(this._buffer.shift(),this._bufferSize=this._buffer.length,this._tryBuffer())}close(e){if(e!=null&&e.flush)return void this.send({__peerData:{type:"close"}});this._buffer=[],this._bufferSize=0,super.close()}constructor(...e){super(...e),this._buffer=[],this._bufferSize=0,this._buffering=!1}}class q extends Q{close(e){super.close(e),this._chunkedData={}}_handleDataMessage({data:e}){let n=ee(e),r=n.__peerData;if(r)return r.type==="close"?void this.close():void this._handleChunk(n);this.emit("data",n)}_handleChunk(e){let n=e.__peerData,r=this._chunkedData[n]||{data:[],count:0,total:e.total};if(r.data[e.n]=new Uint8Array(e.data),r.count++,this._chunkedData[n]=r,r.total===r.count){delete this._chunkedData[n];let i=(function(o){let s=0;for(let p of o)s+=p.byteLength;let c=new Uint8Array(s),a=0;for(let p of o)c.set(p,a),a+=p.byteLength;return c})(r.data);this._handleDataMessage({data:i})}}_send(e,n){let r=te(e);return r instanceof Promise?this._send_blob(r):!n&&r.byteLength>this.chunker.chunkedMTU?void this._sendChunks(r):void this._bufferedSend(r)}async _send_blob(e){let n=await e;if(n.byteLength>this.chunker.chunkedMTU)return void this._sendChunks(n);this._bufferedSend(n)}_sendChunks(e){let n=this.chunker.chunk(e);for(let r of(u.log(`DC#${this.connectionId} Try to send ${n.length} chunks...`),n))this.send(r,!0)}constructor(e,n,r){super(e,n,r),this.chunker=new Z,this.serialization=X.Binary,this._chunkedData={}}}class rt extends Q{_handleDataMessage({data:e}){super.emit("data",e)}_send(e,n){this._bufferedSend(e)}constructor(...e){super(...e),this.serialization=X.None}}class it extends Q{_handleDataMessage({data:e}){let n=this.parse(this.decoder.decode(e)),r=n.__peerData;if(r&&r.type==="close")return void this.close();this.emit("data",n)}_send(e,n){let r=this.encoder.encode(this.stringify(e));if(r.byteLength>=b.chunkedMTU)return void this.emitError(ue.MessageToBig,"Message too big for JSON channel");this._bufferedSend(r)}constructor(...e){super(...e),this.serialization=X.JSON,this.encoder=new TextEncoder,this.decoder=new TextDecoder,this.stringify=JSON.stringify,this.parse=JSON.parse}}class j extends ge{get id(){return this._id}get options(){return this._options}get open(){return this._open}get socket(){return this._socket}get connections(){let e=Object.create(null);for(let[n,r]of this._connections)e[n]=r;return e}get destroyed(){return this._destroyed}get disconnected(){return this._disconnected}_createServerConnection(){let e=new et(this._options.secure,this._options.host,this._options.port,this._options.path,this._options.key,this._options.pingInterval);return e.on(D.Message,n=>{this._handleMessage(n)}),e.on(D.Error,n=>{this._abort(C.SocketError,n)}),e.on(D.Disconnected,()=>{this.disconnected||(this.emitError(C.Network,"Lost connection to server."),this.disconnect())}),e.on(D.Close,()=>{this.disconnected||this._abort(C.SocketClosed,"Underlying socket is already closed.")}),e}_initialize(e){this._id=e,this.socket.start(e,this._options.token)}_handleMessage(e){let n=e.type,r=e.payload,i=e.src;switch(n){case S.Open:this._lastServerId=this.id,this._open=!0,this.emit("open",this.id);break;case S.Error:this._abort(C.ServerError,r.msg);break;case S.IdTaken:this._abort(C.UnavailableID,`ID "${this.id}" is taken`);break;case S.InvalidKey:this._abort(C.InvalidKey,`API KEY "${this._options.key}" is invalid`);break;case S.Leave:u.log(`Received leave message from ${i}`),this._cleanupPeer(i),this._connections.delete(i);break;case S.Expire:this.emitError(C.PeerUnavailable,`Could not connect to peer ${i}`);break;case S.Offer:{let o=r.connectionId,s=this.getConnection(i,o);if(s&&(s.close(),u.warn(`Offer received for existing Connection ID:${o}`)),r.type===x.Media){let c=new A(i,this,{connectionId:o,_payload:r,metadata:r.metadata});s=c,this._addConnection(i,s),this.emit("call",c)}else{if(r.type!==x.Data)return void u.warn(`Received malformed connection type:${r.type}`);let c=new this._serializers[r.serialization](i,this,{connectionId:o,_payload:r,metadata:r.metadata,label:r.label,serialization:r.serialization,reliable:r.reliable});s=c,this._addConnection(i,s),this.emit("connection",c)}for(let c of this._getMessages(o))s.handleMessage(c);break}default:{if(!r)return void u.warn(`You received a malformed message from ${i} of type ${n}`);let o=r.connectionId,s=this.getConnection(i,o);s&&s.peerConnection?s.handleMessage(e):o?this._storeMessage(o,e):u.warn("You received an unrecognized message:",e)}}}_storeMessage(e,n){this._lostMessages.has(e)||this._lostMessages.set(e,[]),this._lostMessages.get(e).push(n)}_getMessages(e){let n=this._lostMessages.get(e);return n?(this._lostMessages.delete(e),n):[]}connect(e,n={}){if(n={serialization:"default",...n},this.disconnected){u.warn("You cannot connect to a new Peer because you called .disconnect() on this Peer and ended your connection with the server. You can create a new Peer to reconnect, or call reconnect on this peer if you believe its ID to still be available."),this.emitError(C.Disconnected,"Cannot connect to new Peer after disconnecting from server.");return}let r=new this._serializers[n.serialization](e,this,n);return this._addConnection(e,r),r}call(e,n,r={}){if(this.disconnected){u.warn("You cannot connect to a new Peer because you called .disconnect() on this Peer and ended your connection with the server. You can create a new Peer to reconnect."),this.emitError(C.Disconnected,"Cannot connect to new Peer after disconnecting from server.");return}if(!n)return void u.error("To call a peer, you must provide a stream from your browser's `getUserMedia`.");let i=new A(e,this,{...r,_stream:n});return this._addConnection(e,i),i}_addConnection(e,n){u.log(`add connection ${n.type}:${n.connectionId} to peerId:${e}`),this._connections.has(e)||this._connections.set(e,[]),this._connections.get(e).push(n)}_removeConnection(e){let n=this._connections.get(e.peer);if(n){let r=n.indexOf(e);r!==-1&&n.splice(r,1)}this._lostMessages.delete(e.connectionId)}getConnection(e,n){let r=this._connections.get(e);if(!r)return null;for(let i of r)if(i.connectionId===n)return i;return null}_delayedAbort(e,n){setTimeout(()=>{this._abort(e,n)},0)}_abort(e,n){u.error("Aborting!"),this.emitError(e,n),this._lastServerId?this.disconnect():this.destroy()}destroy(){this.destroyed||(u.log(`Destroy peer with ID:${this.id}`),this.disconnect(),this._cleanup(),this._destroyed=!0,this.emit("close"))}_cleanup(){for(let e of this._connections.keys())this._cleanupPeer(e),this._connections.delete(e);this.socket.removeAllListeners()}_cleanupPeer(e){let n=this._connections.get(e);if(n)for(let r of n)r.close()}disconnect(){if(this.disconnected)return;let e=this.id;u.log(`Disconnect peer with ID:${e}`),this._disconnected=!0,this._open=!1,this.socket.close(),this._lastServerId=e,this._id=null,this.emit("disconnected",e)}reconnect(){if(this.disconnected&&!this.destroyed)u.log(`Attempting reconnection to server with ID ${this._lastServerId}`),this._disconnected=!1,this._initialize(this._lastServerId);else{if(this.destroyed)throw Error("This peer cannot reconnect to the server. It has already been destroyed.");if(this.disconnected||this.open)throw Error(`Peer ${this.id} cannot reconnect because it is not disconnected from the server!`);u.error("In a hurry? We're still trying to make the initial connection!")}}listAllPeers(e=n=>{}){this._api.listAllPeers().then(n=>e(n)).catch(n=>this._abort(C.ServerError,n))}constructor(e,n){let r;if(super(),this._serializers={raw:rt,json:it,binary:q,"binary-utf8":q,default:q},this._id=null,this._lastServerId=null,this._destroyed=!1,this._disconnected=!1,this._open=!1,this._connections=new Map,this._lostMessages=new Map,e&&e.constructor==Object?n=e:e&&(r=e.toString()),n={debug:0,host:b.CLOUD_HOST,port:b.CLOUD_PORT,path:"/",key:j.DEFAULT_KEY,token:b.randomToken(),config:b.defaultConfig,referrerPolicy:"strict-origin-when-cross-origin",serializers:{},...n},this._options=n,this._serializers={...this._serializers,...this.options.serializers},this._options.host==="/"&&(this._options.host=window.location.hostname),this._options.path&&(this._options.path[0]!=="/"&&(this._options.path="/"+this._options.path),this._options.path[this._options.path.length-1]!=="/"&&(this._options.path+="/")),this._options.secure===void 0&&this._options.host!==b.CLOUD_HOST?this._options.secure=b.isSecure():this._options.host==b.CLOUD_HOST&&(this._options.secure=!0),this._options.logFunction&&u.setLogFunction(this._options.logFunction),u.logLevel=this._options.debug||0,this._api=new nt(n),this._socket=this._createServerConnection(),!b.supports.audioVideo&&!b.supports.data)return void this._delayedAbort(C.BrowserIncompatible,"The current browser does not support WebRTC");if(r&&!b.validateId(r))return void this._delayedAbort(C.InvalidID,`ID "${r}" is invalid`);r?this._initialize(r):this._api.retrieveId().then(i=>this._initialize(i)).catch(i=>this._abort(C.ServerError,i))}}j.DEFAULT_KEY="peerjs",window.peerjs={Peer:j,util:b},window.Peer=j})();
+const $=id=>document.getElementById(id);
+const LANGS={"zh-TW":"繁體中文","zh-CN":"简体中文","en-US":"English","ja-JP":"日本語","ko-KR":"한국어","es-ES":"Español","fr-FR":"Français","de-DE":"Deutsch","vi-VN":"Tiếng Việt","th-TH":"ไทย","id-ID":"Bahasa Indonesia"};
+for(const [v,t] of Object.entries(LANGS)){$("speak").add(new Option(t,v));$("read").add(new Option(t,v))}
+const MAX_TALK=8,MAX_LISTEN=20,PREFIX="vt8-";
+let peer,isHost=false,hostConn,myStream,ctx,rec,micOn=false,me={},history=[];
+const guests=new Map(),audios=new Map(),translators=new Map();
+const status=t=>$("status").textContent=t;
 
-</script>
-<script>
-var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this.parsedData=[];for(var b=[],d=0,e=this.data.length;e>d;d++){var f=this.data.charCodeAt(d);f>65536?(b[0]=240|(1835008&f)>>>18,b[1]=128|(258048&f)>>>12,b[2]=128|(4032&f)>>>6,b[3]=128|63&f):f>2048?(b[0]=224|(61440&f)>>>12,b[1]=128|(4032&f)>>>6,b[2]=128|63&f):f>128?(b[0]=192|(1984&f)>>>6,b[1]=128|63&f):b[0]=f,this.parsedData=this.parsedData.concat(b)}this.parsedData.length!=this.data.length&&(this.parsedData.unshift(191),this.parsedData.unshift(187),this.parsedData.unshift(239))}function b(a,b){this.typeNumber=a,this.errorCorrectLevel=b,this.modules=null,this.moduleCount=0,this.dataCache=null,this.dataList=[]}function i(a,b){if(void 0==a.length)throw new Error(a.length+"/"+b);for(var c=0;c<a.length&&0==a[c];)c++;this.num=new Array(a.length-c+b);for(var d=0;d<a.length-c;d++)this.num[d]=a[d+c]}function j(a,b){this.totalCount=a,this.dataCount=b}function k(){this.buffer=[],this.length=0}function m(){return"undefined"!=typeof CanvasRenderingContext2D}function n(){var a=!1,b=navigator.userAgent;return/android/i.test(b)&&(a=!0,aMat=b.toString().match(/android ([0-9]\.[0-9])/i),aMat&&aMat[1]&&(a=parseFloat(aMat[1]))),a}function r(a,b){for(var c=1,e=s(a),f=0,g=l.length;g>=f;f++){var h=0;switch(b){case d.L:h=l[f][0];break;case d.M:h=l[f][1];break;case d.Q:h=l[f][2];break;case d.H:h=l[f][3]}if(h>=e)break;c++}if(c>l.length)throw new Error("Too long data");return c}function s(a){var b=encodeURI(a).toString().replace(/\%[0-9a-fA-F]{2}/g,"a");return b.length+(b.length!=a?3:0)}a.prototype={getLength:function(){return this.parsedData.length},write:function(a){for(var b=0,c=this.parsedData.length;c>b;b++)a.put(this.parsedData[b],8)}},b.prototype={addData:function(b){var c=new a(b);this.dataList.push(c),this.dataCache=null},isDark:function(a,b){if(0>a||this.moduleCount<=a||0>b||this.moduleCount<=b)throw new Error(a+","+b);return this.modules[a][b]},getModuleCount:function(){return this.moduleCount},make:function(){this.makeImpl(!1,this.getBestMaskPattern())},makeImpl:function(a,c){this.moduleCount=4*this.typeNumber+17,this.modules=new Array(this.moduleCount);for(var d=0;d<this.moduleCount;d++){this.modules[d]=new Array(this.moduleCount);for(var e=0;e<this.moduleCount;e++)this.modules[d][e]=null}this.setupPositionProbePattern(0,0),this.setupPositionProbePattern(this.moduleCount-7,0),this.setupPositionProbePattern(0,this.moduleCount-7),this.setupPositionAdjustPattern(),this.setupTimingPattern(),this.setupTypeInfo(a,c),this.typeNumber>=7&&this.setupTypeNumber(a),null==this.dataCache&&(this.dataCache=b.createData(this.typeNumber,this.errorCorrectLevel,this.dataList)),this.mapData(this.dataCache,c)},setupPositionProbePattern:function(a,b){for(var c=-1;7>=c;c++)if(!(-1>=a+c||this.moduleCount<=a+c))for(var d=-1;7>=d;d++)-1>=b+d||this.moduleCount<=b+d||(this.modules[a+c][b+d]=c>=0&&6>=c&&(0==d||6==d)||d>=0&&6>=d&&(0==c||6==c)||c>=2&&4>=c&&d>=2&&4>=d?!0:!1)},getBestMaskPattern:function(){for(var a=0,b=0,c=0;8>c;c++){this.makeImpl(!0,c);var d=f.getLostPoint(this);(0==c||a>d)&&(a=d,b=c)}return b},createMovieClip:function(a,b,c){var d=a.createEmptyMovieClip(b,c),e=1;this.make();for(var f=0;f<this.modules.length;f++)for(var g=f*e,h=0;h<this.modules[f].length;h++){var i=h*e,j=this.modules[f][h];j&&(d.beginFill(0,100),d.moveTo(i,g),d.lineTo(i+e,g),d.lineTo(i+e,g+e),d.lineTo(i,g+e),d.endFill())}return d},setupTimingPattern:function(){for(var a=8;a<this.moduleCount-8;a++)null==this.modules[a][6]&&(this.modules[a][6]=0==a%2);for(var b=8;b<this.moduleCount-8;b++)null==this.modules[6][b]&&(this.modules[6][b]=0==b%2)},setupPositionAdjustPattern:function(){for(var a=f.getPatternPosition(this.typeNumber),b=0;b<a.length;b++)for(var c=0;c<a.length;c++){var d=a[b],e=a[c];if(null==this.modules[d][e])for(var g=-2;2>=g;g++)for(var h=-2;2>=h;h++)this.modules[d+g][e+h]=-2==g||2==g||-2==h||2==h||0==g&&0==h?!0:!1}},setupTypeNumber:function(a){for(var b=f.getBCHTypeNumber(this.typeNumber),c=0;18>c;c++){var d=!a&&1==(1&b>>c);this.modules[Math.floor(c/3)][c%3+this.moduleCount-8-3]=d}for(var c=0;18>c;c++){var d=!a&&1==(1&b>>c);this.modules[c%3+this.moduleCount-8-3][Math.floor(c/3)]=d}},setupTypeInfo:function(a,b){for(var c=this.errorCorrectLevel<<3|b,d=f.getBCHTypeInfo(c),e=0;15>e;e++){var g=!a&&1==(1&d>>e);6>e?this.modules[e][8]=g:8>e?this.modules[e+1][8]=g:this.modules[this.moduleCount-15+e][8]=g}for(var e=0;15>e;e++){var g=!a&&1==(1&d>>e);8>e?this.modules[8][this.moduleCount-e-1]=g:9>e?this.modules[8][15-e-1+1]=g:this.modules[8][15-e-1]=g}this.modules[this.moduleCount-8][8]=!a},mapData:function(a,b){for(var c=-1,d=this.moduleCount-1,e=7,g=0,h=this.moduleCount-1;h>0;h-=2)for(6==h&&h--;;){for(var i=0;2>i;i++)if(null==this.modules[d][h-i]){var j=!1;g<a.length&&(j=1==(1&a[g]>>>e));var k=f.getMask(b,d,h-i);k&&(j=!j),this.modules[d][h-i]=j,e--,-1==e&&(g++,e=7)}if(d+=c,0>d||this.moduleCount<=d){d-=c,c=-c;break}}}},b.PAD0=236,b.PAD1=17,b.createData=function(a,c,d){for(var e=j.getRSBlocks(a,c),g=new k,h=0;h<d.length;h++){var i=d[h];g.put(i.mode,4),g.put(i.getLength(),f.getLengthInBits(i.mode,a)),i.write(g)}for(var l=0,h=0;h<e.length;h++)l+=e[h].dataCount;if(g.getLengthInBits()>8*l)throw new Error("code length overflow. ("+g.getLengthInBits()+">"+8*l+")");for(g.getLengthInBits()+4<=8*l&&g.put(0,4);0!=g.getLengthInBits()%8;)g.putBit(!1);for(;;){if(g.getLengthInBits()>=8*l)break;if(g.put(b.PAD0,8),g.getLengthInBits()>=8*l)break;g.put(b.PAD1,8)}return b.createBytes(g,e)},b.createBytes=function(a,b){for(var c=0,d=0,e=0,g=new Array(b.length),h=new Array(b.length),j=0;j<b.length;j++){var k=b[j].dataCount,l=b[j].totalCount-k;d=Math.max(d,k),e=Math.max(e,l),g[j]=new Array(k);for(var m=0;m<g[j].length;m++)g[j][m]=255&a.buffer[m+c];c+=k;var n=f.getErrorCorrectPolynomial(l),o=new i(g[j],n.getLength()-1),p=o.mod(n);h[j]=new Array(n.getLength()-1);for(var m=0;m<h[j].length;m++){var q=m+p.getLength()-h[j].length;h[j][m]=q>=0?p.get(q):0}}for(var r=0,m=0;m<b.length;m++)r+=b[m].totalCount;for(var s=new Array(r),t=0,m=0;d>m;m++)for(var j=0;j<b.length;j++)m<g[j].length&&(s[t++]=g[j][m]);for(var m=0;e>m;m++)for(var j=0;j<b.length;j++)m<h[j].length&&(s[t++]=h[j][m]);return s};for(var c={MODE_NUMBER:1,MODE_ALPHA_NUM:2,MODE_8BIT_BYTE:4,MODE_KANJI:8},d={L:1,M:0,Q:3,H:2},e={PATTERN000:0,PATTERN001:1,PATTERN010:2,PATTERN011:3,PATTERN100:4,PATTERN101:5,PATTERN110:6,PATTERN111:7},f={PATTERN_POSITION_TABLE:[[],[6,18],[6,22],[6,26],[6,30],[6,34],[6,22,38],[6,24,42],[6,26,46],[6,28,50],[6,30,54],[6,32,58],[6,34,62],[6,26,46,66],[6,26,48,70],[6,26,50,74],[6,30,54,78],[6,30,56,82],[6,30,58,86],[6,34,62,90],[6,28,50,72,94],[6,26,50,74,98],[6,30,54,78,102],[6,28,54,80,106],[6,32,58,84,110],[6,30,58,86,114],[6,34,62,90,118],[6,26,50,74,98,122],[6,30,54,78,102,126],[6,26,52,78,104,130],[6,30,56,82,108,134],[6,34,60,86,112,138],[6,30,58,86,114,142],[6,34,62,90,118,146],[6,30,54,78,102,126,150],[6,24,50,76,102,128,154],[6,28,54,80,106,132,158],[6,32,58,84,110,136,162],[6,26,54,82,110,138,166],[6,30,58,86,114,142,170]],G15:1335,G18:7973,G15_MASK:21522,getBCHTypeInfo:function(a){for(var b=a<<10;f.getBCHDigit(b)-f.getBCHDigit(f.G15)>=0;)b^=f.G15<<f.getBCHDigit(b)-f.getBCHDigit(f.G15);return(a<<10|b)^f.G15_MASK},getBCHTypeNumber:function(a){for(var b=a<<12;f.getBCHDigit(b)-f.getBCHDigit(f.G18)>=0;)b^=f.G18<<f.getBCHDigit(b)-f.getBCHDigit(f.G18);return a<<12|b},getBCHDigit:function(a){for(var b=0;0!=a;)b++,a>>>=1;return b},getPatternPosition:function(a){return f.PATTERN_POSITION_TABLE[a-1]},getMask:function(a,b,c){switch(a){case e.PATTERN000:return 0==(b+c)%2;case e.PATTERN001:return 0==b%2;case e.PATTERN010:return 0==c%3;case e.PATTERN011:return 0==(b+c)%3;case e.PATTERN100:return 0==(Math.floor(b/2)+Math.floor(c/3))%2;case e.PATTERN101:return 0==b*c%2+b*c%3;case e.PATTERN110:return 0==(b*c%2+b*c%3)%2;case e.PATTERN111:return 0==(b*c%3+(b+c)%2)%2;default:throw new Error("bad maskPattern:"+a)}},getErrorCorrectPolynomial:function(a){for(var b=new i([1],0),c=0;a>c;c++)b=b.multiply(new i([1,g.gexp(c)],0));return b},getLengthInBits:function(a,b){if(b>=1&&10>b)switch(a){case c.MODE_NUMBER:return 10;case c.MODE_ALPHA_NUM:return 9;case c.MODE_8BIT_BYTE:return 8;case c.MODE_KANJI:return 8;default:throw new Error("mode:"+a)}else if(27>b)switch(a){case c.MODE_NUMBER:return 12;case c.MODE_ALPHA_NUM:return 11;case c.MODE_8BIT_BYTE:return 16;case c.MODE_KANJI:return 10;default:throw new Error("mode:"+a)}else{if(!(41>b))throw new Error("type:"+b);switch(a){case c.MODE_NUMBER:return 14;case c.MODE_ALPHA_NUM:return 13;case c.MODE_8BIT_BYTE:return 16;case c.MODE_KANJI:return 12;default:throw new Error("mode:"+a)}}},getLostPoint:function(a){for(var b=a.getModuleCount(),c=0,d=0;b>d;d++)for(var e=0;b>e;e++){for(var f=0,g=a.isDark(d,e),h=-1;1>=h;h++)if(!(0>d+h||d+h>=b))for(var i=-1;1>=i;i++)0>e+i||e+i>=b||(0!=h||0!=i)&&g==a.isDark(d+h,e+i)&&f++;f>5&&(c+=3+f-5)}for(var d=0;b-1>d;d++)for(var e=0;b-1>e;e++){var j=0;a.isDark(d,e)&&j++,a.isDark(d+1,e)&&j++,a.isDark(d,e+1)&&j++,a.isDark(d+1,e+1)&&j++,(0==j||4==j)&&(c+=3)}for(var d=0;b>d;d++)for(var e=0;b-6>e;e++)a.isDark(d,e)&&!a.isDark(d,e+1)&&a.isDark(d,e+2)&&a.isDark(d,e+3)&&a.isDark(d,e+4)&&!a.isDark(d,e+5)&&a.isDark(d,e+6)&&(c+=40);for(var e=0;b>e;e++)for(var d=0;b-6>d;d++)a.isDark(d,e)&&!a.isDark(d+1,e)&&a.isDark(d+2,e)&&a.isDark(d+3,e)&&a.isDark(d+4,e)&&!a.isDark(d+5,e)&&a.isDark(d+6,e)&&(c+=40);for(var k=0,e=0;b>e;e++)for(var d=0;b>d;d++)a.isDark(d,e)&&k++;var l=Math.abs(100*k/b/b-50)/5;return c+=10*l}},g={glog:function(a){if(1>a)throw new Error("glog("+a+")");return g.LOG_TABLE[a]},gexp:function(a){for(;0>a;)a+=255;for(;a>=256;)a-=255;return g.EXP_TABLE[a]},EXP_TABLE:new Array(256),LOG_TABLE:new Array(256)},h=0;8>h;h++)g.EXP_TABLE[h]=1<<h;for(var h=8;256>h;h++)g.EXP_TABLE[h]=g.EXP_TABLE[h-4]^g.EXP_TABLE[h-5]^g.EXP_TABLE[h-6]^g.EXP_TABLE[h-8];for(var h=0;255>h;h++)g.LOG_TABLE[g.EXP_TABLE[h]]=h;i.prototype={get:function(a){return this.num[a]},getLength:function(){return this.num.length},multiply:function(a){for(var b=new Array(this.getLength()+a.getLength()-1),c=0;c<this.getLength();c++)for(var d=0;d<a.getLength();d++)b[c+d]^=g.gexp(g.glog(this.get(c))+g.glog(a.get(d)));return new i(b,0)},mod:function(a){if(this.getLength()-a.getLength()<0)return this;for(var b=g.glog(this.get(0))-g.glog(a.get(0)),c=new Array(this.getLength()),d=0;d<this.getLength();d++)c[d]=this.get(d);for(var d=0;d<a.getLength();d++)c[d]^=g.gexp(g.glog(a.get(d))+b);return new i(c,0).mod(a)}},j.RS_BLOCK_TABLE=[[1,26,19],[1,26,16],[1,26,13],[1,26,9],[1,44,34],[1,44,28],[1,44,22],[1,44,16],[1,70,55],[1,70,44],[2,35,17],[2,35,13],[1,100,80],[2,50,32],[2,50,24],[4,25,9],[1,134,108],[2,67,43],[2,33,15,2,34,16],[2,33,11,2,34,12],[2,86,68],[4,43,27],[4,43,19],[4,43,15],[2,98,78],[4,49,31],[2,32,14,4,33,15],[4,39,13,1,40,14],[2,121,97],[2,60,38,2,61,39],[4,40,18,2,41,19],[4,40,14,2,41,15],[2,146,116],[3,58,36,2,59,37],[4,36,16,4,37,17],[4,36,12,4,37,13],[2,86,68,2,87,69],[4,69,43,1,70,44],[6,43,19,2,44,20],[6,43,15,2,44,16],[4,101,81],[1,80,50,4,81,51],[4,50,22,4,51,23],[3,36,12,8,37,13],[2,116,92,2,117,93],[6,58,36,2,59,37],[4,46,20,6,47,21],[7,42,14,4,43,15],[4,133,107],[8,59,37,1,60,38],[8,44,20,4,45,21],[12,33,11,4,34,12],[3,145,115,1,146,116],[4,64,40,5,65,41],[11,36,16,5,37,17],[11,36,12,5,37,13],[5,109,87,1,110,88],[5,65,41,5,66,42],[5,54,24,7,55,25],[11,36,12],[5,122,98,1,123,99],[7,73,45,3,74,46],[15,43,19,2,44,20],[3,45,15,13,46,16],[1,135,107,5,136,108],[10,74,46,1,75,47],[1,50,22,15,51,23],[2,42,14,17,43,15],[5,150,120,1,151,121],[9,69,43,4,70,44],[17,50,22,1,51,23],[2,42,14,19,43,15],[3,141,113,4,142,114],[3,70,44,11,71,45],[17,47,21,4,48,22],[9,39,13,16,40,14],[3,135,107,5,136,108],[3,67,41,13,68,42],[15,54,24,5,55,25],[15,43,15,10,44,16],[4,144,116,4,145,117],[17,68,42],[17,50,22,6,51,23],[19,46,16,6,47,17],[2,139,111,7,140,112],[17,74,46],[7,54,24,16,55,25],[34,37,13],[4,151,121,5,152,122],[4,75,47,14,76,48],[11,54,24,14,55,25],[16,45,15,14,46,16],[6,147,117,4,148,118],[6,73,45,14,74,46],[11,54,24,16,55,25],[30,46,16,2,47,17],[8,132,106,4,133,107],[8,75,47,13,76,48],[7,54,24,22,55,25],[22,45,15,13,46,16],[10,142,114,2,143,115],[19,74,46,4,75,47],[28,50,22,6,51,23],[33,46,16,4,47,17],[8,152,122,4,153,123],[22,73,45,3,74,46],[8,53,23,26,54,24],[12,45,15,28,46,16],[3,147,117,10,148,118],[3,73,45,23,74,46],[4,54,24,31,55,25],[11,45,15,31,46,16],[7,146,116,7,147,117],[21,73,45,7,74,46],[1,53,23,37,54,24],[19,45,15,26,46,16],[5,145,115,10,146,116],[19,75,47,10,76,48],[15,54,24,25,55,25],[23,45,15,25,46,16],[13,145,115,3,146,116],[2,74,46,29,75,47],[42,54,24,1,55,25],[23,45,15,28,46,16],[17,145,115],[10,74,46,23,75,47],[10,54,24,35,55,25],[19,45,15,35,46,16],[17,145,115,1,146,116],[14,74,46,21,75,47],[29,54,24,19,55,25],[11,45,15,46,46,16],[13,145,115,6,146,116],[14,74,46,23,75,47],[44,54,24,7,55,25],[59,46,16,1,47,17],[12,151,121,7,152,122],[12,75,47,26,76,48],[39,54,24,14,55,25],[22,45,15,41,46,16],[6,151,121,14,152,122],[6,75,47,34,76,48],[46,54,24,10,55,25],[2,45,15,64,46,16],[17,152,122,4,153,123],[29,74,46,14,75,47],[49,54,24,10,55,25],[24,45,15,46,46,16],[4,152,122,18,153,123],[13,74,46,32,75,47],[48,54,24,14,55,25],[42,45,15,32,46,16],[20,147,117,4,148,118],[40,75,47,7,76,48],[43,54,24,22,55,25],[10,45,15,67,46,16],[19,148,118,6,149,119],[18,75,47,31,76,48],[34,54,24,34,55,25],[20,45,15,61,46,16]],j.getRSBlocks=function(a,b){var c=j.getRsBlockTable(a,b);if(void 0==c)throw new Error("bad rs block @ typeNumber:"+a+"/errorCorrectLevel:"+b);for(var d=c.length/3,e=[],f=0;d>f;f++)for(var g=c[3*f+0],h=c[3*f+1],i=c[3*f+2],k=0;g>k;k++)e.push(new j(h,i));return e},j.getRsBlockTable=function(a,b){switch(b){case d.L:return j.RS_BLOCK_TABLE[4*(a-1)+0];case d.M:return j.RS_BLOCK_TABLE[4*(a-1)+1];case d.Q:return j.RS_BLOCK_TABLE[4*(a-1)+2];case d.H:return j.RS_BLOCK_TABLE[4*(a-1)+3];default:return void 0}},k.prototype={get:function(a){var b=Math.floor(a/8);return 1==(1&this.buffer[b]>>>7-a%8)},put:function(a,b){for(var c=0;b>c;c++)this.putBit(1==(1&a>>>b-c-1))},getLengthInBits:function(){return this.length},putBit:function(a){var b=Math.floor(this.length/8);this.buffer.length<=b&&this.buffer.push(0),a&&(this.buffer[b]|=128>>>this.length%8),this.length++}};var l=[[17,14,11,7],[32,26,20,14],[53,42,32,24],[78,62,46,34],[106,84,60,44],[134,106,74,58],[154,122,86,64],[192,152,108,84],[230,180,130,98],[271,213,151,119],[321,251,177,137],[367,287,203,155],[425,331,241,177],[458,362,258,194],[520,412,292,220],[586,450,322,250],[644,504,364,280],[718,560,394,310],[792,624,442,338],[858,666,482,382],[929,711,509,403],[1003,779,565,439],[1091,857,611,461],[1171,911,661,511],[1273,997,715,535],[1367,1059,751,593],[1465,1125,805,625],[1528,1190,868,658],[1628,1264,908,698],[1732,1370,982,742],[1840,1452,1030,790],[1952,1538,1112,842],[2068,1628,1168,898],[2188,1722,1228,958],[2303,1809,1283,983],[2431,1911,1351,1051],[2563,1989,1423,1093],[2699,2099,1499,1139],[2809,2213,1579,1219],[2953,2331,1663,1273]],o=function(){var a=function(a,b){this._el=a,this._htOption=b};return a.prototype.draw=function(a){function g(a,b){var c=document.createElementNS("http://www.w3.org/2000/svg",a);for(var d in b)b.hasOwnProperty(d)&&c.setAttribute(d,b[d]);return c}var b=this._htOption,c=this._el,d=a.getModuleCount();Math.floor(b.width/d),Math.floor(b.height/d),this.clear();var h=g("svg",{viewBox:"0 0 "+String(d)+" "+String(d),width:"100%",height:"100%",fill:b.colorLight});h.setAttributeNS("http://www.w3.org/2000/xmlns/","xmlns:xlink","http://www.w3.org/1999/xlink"),c.appendChild(h),h.appendChild(g("rect",{fill:b.colorDark,width:"1",height:"1",id:"template"}));for(var i=0;d>i;i++)for(var j=0;d>j;j++)if(a.isDark(i,j)){var k=g("use",{x:String(i),y:String(j)});k.setAttributeNS("http://www.w3.org/1999/xlink","href","#template"),h.appendChild(k)}},a.prototype.clear=function(){for(;this._el.hasChildNodes();)this._el.removeChild(this._el.lastChild)},a}(),p="svg"===document.documentElement.tagName.toLowerCase(),q=p?o:m()?function(){function a(){this._elImage.src=this._elCanvas.toDataURL("image/png"),this._elImage.style.display="block",this._elCanvas.style.display="none"}function d(a,b){var c=this;if(c._fFail=b,c._fSuccess=a,null===c._bSupportDataURI){var d=document.createElement("img"),e=function(){c._bSupportDataURI=!1,c._fFail&&_fFail.call(c)},f=function(){c._bSupportDataURI=!0,c._fSuccess&&c._fSuccess.call(c)};return d.onabort=e,d.onerror=e,d.onload=f,d.src="data:image/gif;base64,iVBORw0KGgoAAAANSUhEUgAAAAUAAAAFCAYAAACNbyblAAAAHElEQVQI12P4//8/w38GIAXDIBKE0DHxgljNBAAO9TXL0Y4OHwAAAABJRU5ErkJggg==",void 0}c._bSupportDataURI===!0&&c._fSuccess?c._fSuccess.call(c):c._bSupportDataURI===!1&&c._fFail&&c._fFail.call(c)}if(this._android&&this._android<=2.1){var b=1/window.devicePixelRatio,c=CanvasRenderingContext2D.prototype.drawImage;CanvasRenderingContext2D.prototype.drawImage=function(a,d,e,f,g,h,i,j){if("nodeName"in a&&/img/i.test(a.nodeName))for(var l=arguments.length-1;l>=1;l--)arguments[l]=arguments[l]*b;else"undefined"==typeof j&&(arguments[1]*=b,arguments[2]*=b,arguments[3]*=b,arguments[4]*=b);c.apply(this,arguments)}}var e=function(a,b){this._bIsPainted=!1,this._android=n(),this._htOption=b,this._elCanvas=document.createElement("canvas"),this._elCanvas.width=b.width,this._elCanvas.height=b.height,a.appendChild(this._elCanvas),this._el=a,this._oContext=this._elCanvas.getContext("2d"),this._bIsPainted=!1,this._elImage=document.createElement("img"),this._elImage.style.display="none",this._el.appendChild(this._elImage),this._bSupportDataURI=null};return e.prototype.draw=function(a){var b=this._elImage,c=this._oContext,d=this._htOption,e=a.getModuleCount(),f=d.width/e,g=d.height/e,h=Math.round(f),i=Math.round(g);b.style.display="none",this.clear();for(var j=0;e>j;j++)for(var k=0;e>k;k++){var l=a.isDark(j,k),m=k*f,n=j*g;c.strokeStyle=l?d.colorDark:d.colorLight,c.lineWidth=1,c.fillStyle=l?d.colorDark:d.colorLight,c.fillRect(m,n,f,g),c.strokeRect(Math.floor(m)+.5,Math.floor(n)+.5,h,i),c.strokeRect(Math.ceil(m)-.5,Math.ceil(n)-.5,h,i)}this._bIsPainted=!0},e.prototype.makeImage=function(){this._bIsPainted&&d.call(this,a)},e.prototype.isPainted=function(){return this._bIsPainted},e.prototype.clear=function(){this._oContext.clearRect(0,0,this._elCanvas.width,this._elCanvas.height),this._bIsPainted=!1},e.prototype.round=function(a){return a?Math.floor(1e3*a)/1e3:a},e}():function(){var a=function(a,b){this._el=a,this._htOption=b};return a.prototype.draw=function(a){for(var b=this._htOption,c=this._el,d=a.getModuleCount(),e=Math.floor(b.width/d),f=Math.floor(b.height/d),g=['<table style="border:0;border-collapse:collapse;">'],h=0;d>h;h++){g.push("<tr>");for(var i=0;d>i;i++)g.push('<td style="border:0;border-collapse:collapse;padding:0;margin:0;width:'+e+"px;height:"+f+"px;background-color:"+(a.isDark(h,i)?b.colorDark:b.colorLight)+';"></td>');g.push("</tr>")}g.push("</table>"),c.innerHTML=g.join("");var j=c.childNodes[0],k=(b.width-j.offsetWidth)/2,l=(b.height-j.offsetHeight)/2;k>0&&l>0&&(j.style.margin=l+"px "+k+"px")},a.prototype.clear=function(){this._el.innerHTML=""},a}();QRCode=function(a,b){if(this._htOption={width:256,height:256,typeNumber:4,colorDark:"#000000",colorLight:"#ffffff",correctLevel:d.H},"string"==typeof b&&(b={text:b}),b)for(var c in b)this._htOption[c]=b[c];"string"==typeof a&&(a=document.getElementById(a)),this._android=n(),this._el=a,this._oQRCode=null,this._oDrawing=new q(this._el,this._htOption),this._htOption.text&&this.makeCode(this._htOption.text)},QRCode.prototype.makeCode=function(a){this._oQRCode=new b(r(a,this._htOption.correctLevel),this._htOption.correctLevel),this._oQRCode.addData(a),this._oQRCode.make(),this._el.title=a,this._oDrawing.draw(this._oQRCode),this.makeImage()},QRCode.prototype.makeImage=function(){"function"==typeof this._oDrawing.makeImage&&(!this._android||this._android>=3)&&this._oDrawing.makeImage()},QRCode.prototype.clear=function(){this._oDrawing.clear()},QRCode.CorrectLevel=d}();
-</script>
-<script>
-'use strict';
-const $ = id => document.getElementById(id);
-// iOS 14 以前的 WebAudio 無法可靠處理 WebRTC 聲音，改用直接收發（相容模式）
-const iosVer = /iP(hone|ad|od).*? OS (\d+)_/.exec(navigator.userAgent);
-const LEGACY = !!window.FORCE_LEGACY || !!iosVer && +iosVer[2] < 15;
-// 自架訊號伺服器 (PeerServer) 時，改成 {host:'你的網域',port:443,path:'/',secure:true}
-const PEER_OPTIONS = window.PEER_OPTIONS || {};
-const LANGS = [['zh-TW','中文'],['en-US','English'],['ja-JP','日本語'],['ko-KR','한국어'],['es-ES','Español'],['fr-FR','Français'],['de-DE','Deutsch'],['th-TH','ไทย'],['vi-VN','Tiếng Việt'],['id-ID','Bahasa Indonesia']];
-const MODES = {'1':['單向',1],'2':['雙向',2],'3':['三向',3],'C':['口譯會議（最多 8 位發話）',8]};
-const MODEL_MODES = {'501TP':['2','3','C'],'501T':['2'],'500T':['1']};
-const isTx = m => m.endsWith('T') || m === '501TP';
-const langName = c => c === 'floor' ? '原音' : (LANGS.find(l => l[0] === c) || [,'?'])[1];
-
-/* ---------- 狀態 ---------- */
-let S = null;               // 開機後的工作階段；關機為 null
-let ctx, outGain, panner, sendDest, micAnalyser, micNode, auxNode, micStream, auxStream;
-const transcript = [];
-
-/* ---------- 表單 ---------- */
-function fill(sel, list){ for (const [v,t] of list) sel.add(new Option(t, v)); }
-fill($('channel'), [['floor','原音（主講／現場）'], ...LANGS.map(([v,t]) => [v, t + ' 口譯頻道'])]);
-fill($('spoken'), LANGS);
-fill($('listen'), [['all','全部（雙向對話用）'], ['floor','原音'], ...LANGS.map(([v,t]) => [v, t + ' 口譯頻道'])]);
-fill($('subLang'), [['auto','自動（依此裝置語言）'], ['','不翻譯（顯示原文）'], ...LANGS]);
-$('listen').value = 'all';
-const deviceLang = (LANGS.find(l => l[0].slice(0,2) === (navigator.language || '').slice(0,2)) || LANGS[1])[0];
-const targetLang = () => $('subLang').value === 'auto' ? deviceLang : $('subLang').value;
-
-const SAVE = ['model','name','event','group','mode','channel','spoken','listen','floor','vol','bal','subLang','micGain','auxGain'];
-let saved = {};
-try { saved = JSON.parse(localStorage.getItem('tg501') || '{}'); } catch {}
-const hash = new URLSearchParams(location.hash.slice(1));
-for (const k of SAVE) if (k !== 'mode' && saved[k] != null) $(k).value = saved[k];
-if (saved.v !== 2) $('subLang').value = 'auto';
-if (hash.get('e')) $('event').value = hash.get('e');
-if (hash.get('g')) $('group').value = hash.get('g');
-if (hash.get('r')) $('model').value = '501R';
-if (!$('event').value) $('event').value = Array.from(crypto.getRandomValues(new Uint8Array(6)), n => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[n % 31]).join('');
-if (!$('group').value) $('group').value = '001';
-
-function cleanIds(){
-  $('event').value = $('event').value.toUpperCase().replace(/[^A-Z0-9]/g,'') || 'DEMO';
-  const n = Math.min(999, Math.max(1, parseInt($('group').value,10) || 1));
-  $('group').value = String(n).padStart(3,'0');
+function player(key,stream){
+  let a=audios.get(key);
+  if(!a){a=new Audio();a.autoplay=true;audios.set(key,a)}
+  a.srcObject=stream;
+  a.play().catch(()=>status("請按「播放聲音」以開啟音訊"));
 }
-function save(){
-  const o = {v:2}; for (const k of SAVE) o[k] = $(k).value;
-  try { localStorage.setItem('tg501', JSON.stringify(o)); } catch {}
-}
-function refreshModes(){
-  const list = MODEL_MODES[$('model').value];
-  $('modeBox').hidden = !list; $('txBox').hidden = !list;
-  $('capBox').hidden = !list && $('model').value !== '501R';
-  if (!list) return;
-  const keep = $('mode').value || saved.mode;
-  $('mode').length = 0;
-  fill($('mode'), list.map(k => [k, MODES[k][0]]));
-  if (list.includes(keep)) $('mode').value = keep;
-}
-function renderShare(){
-  const url = location.href.split('#')[0] + '#' + 'e=' + encodeURIComponent($('event').value) + '&g=' + encodeURIComponent($('group').value) + '&r=rx';
-  $('share').textContent = location.protocol === 'file:'
-    ? '目前是本機檔案，手機無法掃碼開啟。請把此 HTML 放到 HTTPS 網站（如 GitHub Pages、公司官網）後再分享。' : url;
-  $('qr').textContent = '';
-  $('qr').hidden = location.protocol === 'file:' || !window.QRCode;
-  if (!$('qr').hidden) new QRCode($('qr'), {text:url, width:180, height:180});
-}
-function lock(on){ for (const k of ['model','name','event','group','mode','scan']) $(k).disabled = on; }
 
-/* ---------- 顯示 ---------- */
-function status(msg, err){ $('status').textContent = msg; $('status').className = 'status' + (err ? ' err' : ''); }
-function me(){ return S && S.roster.find(m => m.id === S.peer.id); }
-function canSpeak(){ const m = me(); return !!m && (isTx(S.model) || m.talking) && !S.muted; }
-
-function render(){
-  $('lcdGroup').textContent = $('group').value;
-  $('lcdVol').textContent = 'VOL ' + $('vol').value;
-  $('lcdRole').textContent = !S ? 'OFF' : S.isHost ? 'HOS' : isTx(S.model) ? 'SLA' : 'RX';
-  $('lcdMode').textContent = !S || !S.roster.length ? '--' : MODES[S.mode][0].slice(0,4);
-  $('lcdSig').textContent = !S ? '未連線' : S.roster.length ? `▮▮▮ ${S.roster.length} 台` : '搜尋中…';
-  $('power').textContent = S ? '⏻ 關機' : '⏻ 開機';
-  const tx = S && isTx(S.model);
-  $('mute').hidden = !tx;
-  $('mute').textContent = S && S.muted ? '🔇 已靜音（點此開麥）' : '🎙 發話中（點此靜音）';
-  $('mute').className = S && S.muted ? 'muted' : 'live';
-  const rx = S && S.model === '501R';
-  $('talk').hidden = !rx;
-  if (rx){
-    const m = me(), on = !!(m && m.talking);
-    $('talk').textContent = on ? '🎙 發話中（點此結束）' : S.mode === '1' && m ? '單向模式，無法發話' : '🎙 我要發話';
-    $('talk').className = on ? 'live' : '';
-    $('talk').disabled = !m || S.mode === '1';
+async function start(host){
+  isHost=host;
+  me={name:$("name").value.trim()||(host?"主持人":"來賓"),speak:$("speak").value,talk:host||$("role").value==="talk"};
+  const code=host?Array.from(crypto.getRandomValues(new Uint8Array(6)),n=>"ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[n%32]).join(""):$("code").value.trim().toUpperCase();
+  if(!host&&code.length!==6)return status("請輸入 6 碼頻道代碼");
+  if(!window.Peer)return status("連線元件載入失敗，請確認網路後重新整理");
+  $("host").disabled=$("join").disabled=true;
+  try{
+    ctx=new AudioContext();ctx.resume();
+    if(me.talk)myStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});
+  }catch(e){
+    $("host").disabled=$("join").disabled=false;
+    return status("無法使用麥克風。請允許權限，並以 HTTPS 網址開啟");
   }
-  const speakers = S ? S.roster.filter(m => isTx(m.model) || m.talking) : [];
-  $('ccState').textContent = !S || !S.roster.length ? '開機並配對後才會收到字幕。'
-    : !speakers.some(m => m.cc) ? '目前沒有講者開啟 AI 語音字幕。請講者勾選「我說話自動產生字幕」。'
-    : !targetLang() ? '講者已開啟字幕。要看譯文，請在上方「翻譯成」選語言。' : '講者已開啟字幕，說完一句後顯示譯文。';
-  const ul = $('members'); ul.textContent = '';
-  for (const m of (S ? S.roster : [])){
-    const li = document.createElement('li'), a = document.createElement('b'), b = document.createElement('span');
-    a.textContent = `${m.role} ${m.name}${m.id === S.peer.id ? '（我）' : ''}`;
-    b.textContent = isTx(m.model) || m.talking ? `${langName(m.channel)}${m.muted ? ' 🔇' : ''}` : '收聽';
-    if (m.talking || (isTx(m.model) && !m.muted)) li.className = 'talk';
-    li.append(a,b); ul.append(li);
-  }
-  if (!ul.children.length) ul.innerHTML = '<li>開機後顯示</li>';
-}
-
-/* ---------- 音訊 ---------- */
-async function initAudio(){
-  if (!ctx){
-    ctx = new (window.AudioContext || window.webkitAudioContext)();
-    outGain = ctx.createGain();
-    panner = ctx.createStereoPanner ? ctx.createStereoPanner() : ctx.createGain();
-    outGain.connect(panner).connect(ctx.destination);
-    sendDest = ctx.createMediaStreamDestination();
-    micAnalyser = ctx.createAnalyser(); micAnalyser.fftSize = 512;
-  }
-  ctx.resume().catch(()=>{});
-  applyOutput();
-}
-function applyOutput(){
-  if (!ctx) return;
-  outGain.gain.value = $('vol').value / 80;
-  if (panner.pan) panner.pan.value = $('bal').value / 100;
-  if (micNode) micNode.gain.value = $('micGain').value / 100;
-  if (auxNode) auxNode.gain.value = $('auxGain').value / 100;
-}
-function closeInputs(){
-  for (const s of [micStream, auxStream]) s && s.getTracks().forEach(t => t.stop());
-  micNode && micNode.disconnect(); auxNode && auxNode.disconnect();
-  micStream = auxStream = micNode = auxNode = null;
-}
-async function openInputs(){
-  if (!navigator.mediaDevices) throw new Error('麥克風需要 HTTPS 網址');
-  closeInputs();
-  const open = async (id, clean) => navigator.mediaDevices.getUserMedia({audio:{
-    deviceId: id ? {exact:id} : undefined, echoCancellation:clean, noiseSuppression:clean, autoGainControl:clean }});
-  micStream = await open($('mic').value, true);
-  micNode = ctx.createGain(); ctx.createMediaStreamSource(micStream).connect(micNode);
-  micNode.connect(sendDest); micNode.connect(micAnalyser);
-  if ($('aux').value){
-    auxStream = await open($('aux').value, false);
-    auxNode = ctx.createGain(); ctx.createMediaStreamSource(auxStream).connect(auxNode);
-    auxNode.connect(sendDest);
-  }
-  applyOutput();
-  const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput' && d.deviceId && d.deviceId !== 'default');
-  for (const [sel, first] of [[$('mic'),'系統預設'], [$('aux'),'不使用']]){
-    const keep = sel.value; sel.length = 0; sel.add(new Option(first,''));
-    devs.forEach((d,i) => sel.add(new Option(d.label || '音源 ' + (i+1), d.deviceId)));
-    sel.value = keep;
-  }
-}
-const outStream = () => LEGACY ? micStream : sendDest && sendDest.stream;
-function applyMute(){
-  const on = canSpeak();
-  const out = outStream();
-  out && out.getAudioTracks().forEach(t => t.enabled = on);
-  syncASR();
-}
-/* 依收聽頻道決定每一路聲音的音量 */
-function mix(){
-  if (!S) return;
-  const want = $('listen').value;
-  const talkers = S.roster.filter(m => m.id !== S.peer.id && (isTx(m.model) || m.talking) && !m.muted);
-  const hasWanted = talkers.some(m => m.channel === want);
-  for (const [id, r] of S.remote){
-    const m = talkers.find(t => t.id === id);   // 不在名單或無發話權者一律靜音
-    let g = 0;
-    if (m) g = want === 'all' || m.channel === want || !hasWanted && m.channel === 'floor' ? 1
-             : m.channel === 'floor' ? $('floor').value / 100 : 0;
-    if (r.gain) r.gain.gain.value = g;
-    else r.el.muted = g < 0.5 || $('vol').value === '0';   // 相容模式只能開或關
-  }
-}
-function addRemote(id, stream){
-  dropRemote(id);
-  const el = new Audio(); el.muted = true; el.autoplay = true; el.setAttribute('playsinline',''); el.srcObject = stream;
-  const played = el.play();
-  played && played.catch(() => $('unlock').hidden = false);
-  if (LEGACY){ S.remote.set(id, {el}); return mix(); }  // Chrome 需要此元件才會送資料進 WebAudio
-  const src = ctx.createMediaStreamSource(stream), gain = ctx.createGain();
-  gain.gain.value = 0; src.connect(gain).connect(outGain);
-  S.remote.set(id, {el, src, gain}); mix();
-}
-function dropRemote(id){
-  const r = S && S.remote.get(id); if (!r) return;
-  r.src && r.src.disconnect(); r.gain && r.gain.disconnect(); r.el.pause(); r.el.srcObject = null; S.remote.delete(id);
-}
-
-/* ---------- 連線 ---------- */
-const hostId = g => `etg501-${$('event').value}-${g}`;
-function newPeer(id){
-  return new Promise((res, rej) => {
-    const p = id ? new Peer(id, PEER_OPTIONS) : new Peer(PEER_OPTIONS);
-    const t = setTimeout(() => { p.destroy(); rej({type:'timeout'}); }, 12000);
-    const fail = e => { clearTimeout(t); p.destroy(); rej(e); };
-    p.once('open', () => { clearTimeout(t); p.off('error', fail); p.on('error', () => {}); res(p); });
-    p.once('error', fail);
-  });
-}
-
-async function powerOn(){
-  if (!window.Peer) return status('無法載入 PeerJS，請確認網路連線。', true);
-  cleanIds(); save(); renderShare();
-  const model = $('model').value;
-  const s = S = {model, isHost:false, peer:null, host:null, mode:'1', roster:[], muted:false,
-                 conns:new Map(), out:new Map(), remote:new Map(), seen:0, sending:isTx(model)};
-  lock(true); status('開機中…'); render();
-  try {
-    await initAudio();
-    if (s.sending && !$('capOnly').checked) await openInputs();
-    if (S !== s) return closeInputs();
-    // 第一台開機的發射器成為 HOS，之後的成為 SLA
-    if (isTx(model)){
-      try { s.peer = await newPeer(hostId($('group').value)); s.isHost = true; }
-      catch (e){ if (e.type !== 'unavailable-id') throw e; }
+  status("連線中…");
+  peer=host?new Peer(PREFIX+code):new Peer();
+  peer.on("error",e=>status("連線錯誤："+e.type+"。請按「離開」後重試"));
+  peer.on("open",()=>{
+    $("setup").hidden=true;$("room").hidden=false;
+    $("title").textContent="頻道代碼："+code;
+    $("mic").hidden=!me.talk;$("text").parentElement.hidden=!me.talk;
+    status("");
+    if(host){peer.on("connection",accept);roster()}
+    else{
+      hostConn=peer.connect(PREFIX+code,{reliable:true,metadata:me});
+      hostConn.on("data",onHostData);
+      hostConn.on("close",()=>{setMic(false);status("頻道已結束")});
+      peer.on("call",call=>{call.answer(myStream);call.on("stream",s=>player("host",s))});
     }
-    if (!s.peer) s.peer = await newPeer();
-    if (S !== s) return s.peer.destroy();
-    s.peer.on('call', call => {
-      call.answer();
-      call.on('stream', st => S === s && addRemote(call.peer, st));
+    if(me.talk)setMic(true);
+  });
+  $("leave").hidden=false;
+}
+
+/* 主持端：混音、轉送。每位來賓收到「除了自己以外」的聲音 */
+function accept(conn){
+  conn.on("open",()=>{
+    const m=conn.metadata||{};
+    const talkers=1+[...guests.values()].filter(g=>g.talk).length;
+    const listeners=[...guests.values()].filter(g=>!g.talk).length;
+    const talk=!!m.talk&&talkers<MAX_TALK;
+    if(!talk&&listeners>=MAX_LISTEN){conn.send({type:"full"});return setTimeout(()=>conn.close(),500)}
+    const g={conn,talk,name:String(m.name||"來賓").slice(0,20),out:ctx.createMediaStreamDestination()};
+    if(myStream)ctx.createMediaStreamSource(myStream).connect(g.out);
+    for(const o of guests.values())if(o.src)o.src.connect(g.out);
+    guests.set(conn.peer,g);
+    if(m.talk&&!talk)conn.send({type:"listenOnly"});
+    g.call=peer.call(conn.peer,g.out.stream);
+    g.call.on("stream",s=>{
+      if(!g.talk||g.src)return;
+      player(conn.peer,s);
+      g.src=ctx.createMediaStreamSource(s);
+      for(const o of guests.values())if(o!==g)g.src.connect(o.out);
     });
-    s.peer.on('disconnected', () => S === s && !s.peer.destroyed && s.peer.reconnect());
-    s.peer.on('error', e => { if (S === s && e.type !== 'peer-unavailable') status('連線問題：' + e.type, true); });
-    if (s.isHost){
-      s.mode = $('mode').value;
-      s.roster = [selfEntry('HOS')];
-      s.peer.on('connection', onMember);
-      status('已開機，你是主機 (HOS)。');
-      broadcast();
-    } else join();
-    s.timer = setInterval(tick, 3000);
-    navigator.wakeLock && navigator.wakeLock.request('screen').then(w => S === s ? s.wake = w : w.release()).catch(()=>{});
-    $('unlock').hidden = ctx.state === 'running';
-    render(); applyMute();
-  } catch (e){
-    if (S !== s) return;
-    powerOff();
-    status(e.name === 'NotAllowedError' ? '請允許使用麥克風後再開機。' : '開機失敗：' + (e.message || e.type || e), true);
-  }
-}
-function powerOff(){
-  if (!S) return;
-  const s = S;
-  stopASR();
-  clearInterval(s.timer);
-  for (const id of [...s.remote.keys()]) dropRemote(id);
-  S = null;
-  s.peer && s.peer.destroy();
-  s.wake && s.wake.release();
-  closeInputs();
-  speechSynthesis && speechSynthesis.cancel();
-  lock(false); status('已關機。'); render();
-}
-function selfEntry(role){
-  return {id:S.peer.id, role, model:S.model, name:$('name').value || 'TG-' + S.model, channel:isTx(S.model) ? $('channel').value : 'floor',
-          muted:S.muted, talking:false, cc:$('asr').checked};
-}
-const str = (v, n) => String(v == null ? '' : v).slice(0, n);
-const validChannel = c => c === 'floor' || LANGS.some(l => l[0] === c) ? c : 'floor';
-
-/* 主機端 */
-function onMember(conn){
-  const s = S;
-  if (conn.metadata && conn.metadata.probe){
-    conn.on('open', () => { conn.send({t:'info', mode:s.mode, n:s.roster.length}); setTimeout(() => conn.close(), 1000); });
-    return;
-  }
-  conn.on('data', d => {
-    if (S !== s || !d) return;
-    const m = s.roster.find(x => x.id === conn.peer);
-    if (d.t === 'hello' && !m){
-      const model = ['501TP','501T','500T','501R','500R'].includes(d.model) ? d.model : '500R';
-      if (isTx(model) && (s.mode === '1' || slotsUsed() >= MODES[s.mode][1])){
-        conn.send({t:'reject', why: s.mode === '1' ? '此群組為單向模式，只能有一台發射器。' : '發話名額已滿。'});
-        return;
-      }
-      conn.last = Date.now(); s.conns.set(conn.peer, conn);
-      s.roster.push({id:conn.peer, model, role:isTx(model) ? 'SLA' : 'RX', name:str(d.name,20),
-                     channel:isTx(model) ? validChannel(d.channel) : 'floor', muted:!!d.muted, talking:false, cc:!!d.cc});
-      return broadcast();
-    }
-    if (!m) return;
-    conn.last = Date.now();
-    if (d.t === 'update'){ m.channel = isTx(m.model) ? validChannel(d.channel) : 'floor'; m.muted = !!d.muted; m.cc = !!d.cc; m.name = str(d.name,20); broadcast(); }
-    else if (d.t === 'talk') grantTalk(m, !!d.on, conn);
-    else if (d.t === 'caption' && (isTx(m.model) || m.talking) && !m.muted) relayCaption(m, d);
-    else if (d.t === 'bye') dropMember(conn.peer);
+    conn.on("data",d=>{if(g.talk&&d&&d.type==="say")publish(g.name,d.lang,d.text)});
+    conn.on("close",()=>{
+      g.src?.disconnect();g.call.close();guests.delete(conn.peer);
+      audios.get(conn.peer)?.pause();audios.delete(conn.peer);roster();
+    });
+    roster();
   });
-  conn.on('close', () => S === s && s.conns.get(conn.peer) === conn && dropMember(conn.peer));
 }
-const slotsUsed = () => S.roster.filter(m => isTx(m.model) || m.talking).length;
-function grantTalk(m, on, conn){
-  if (on && !m.talking){
-    if (m.model !== '501R' || S.mode === '1') return;
-    if (slotsUsed() >= MODES[S.mode][1]) return conn.send({t:'full'});
+function broadcast(d){for(const g of guests.values())if(g.conn.open)g.conn.send(d)}
+function roster(){
+  const list=[{name:me.name+"（主持）",talk:true},...[...guests.values()].map(g=>({name:g.name,talk:g.talk}))];
+  broadcast({type:"roster",list});showRoster(list);
+}
+function showRoster(list){
+  $("people").replaceChildren(...list.map(p=>{
+    const d=document.createElement("div");d.className="p"+(p.talk?" on":"");
+    d.textContent=p.name+(p.talk?" 🎙":" 🎧");return d;
+  }));
+}
+function publish(name,lang,text){
+  if(!LANGS[lang]||typeof text!=="string")return;
+  const d={type:"caption",name,lang,text:text.slice(0,500)};
+  broadcast(d);caption(d);
+}
+function onHostData(d){
+  if(d.type==="caption")caption(d);
+  if(d.type==="roster")showRoster(d.list);
+  if(d.type==="full")status("頻道收聽人數已滿");
+  if(d.type==="listenOnly"){
+    me.talk=false;setMic(false);myStream?.getTracks().forEach(t=>t.stop());
+    $("mic").hidden=$("text").parentElement.hidden=true;status("發言席 8 人已滿，你目前為收聽模式");
   }
-  m.talking = on; broadcast();
 }
-function dropMember(id){
-  const c = S.conns.get(id); S.conns.delete(id); c && c.close();
-  S.roster = S.roster.filter(m => m.id !== id); broadcast();
-}
-function send(c, msg){ if (c && c.open) c.send(msg); }
-function broadcast(){
-  for (const c of S.conns.values()) send(c, {t:'roster', mode:S.mode, roster:S.roster});
-  onRoster();
-}
-function relayCaption(m, d){
-  const msg = {t:'caption', from:m.id, name:m.name, src:LANGS.some(l => l[0] === d.src) ? d.src : 'zh-TW', text:str(d.text,500)};
-  for (const c of S.conns.values()) send(c, msg);
-  showCaption(msg);
+function say(text){
+  if(!me.talk||!text.trim())return;
+  if(isHost)publish(me.name,me.speak,text.trim());
+  else if(hostConn?.open)hostConn.send({type:"say",lang:me.speak,text:text.trim()});
 }
 
-/* 成員端 */
-function join(){
-  const s = S;
-  if (s.host) s.host.close();
-  const c = s.host = s.peer.connect(hostId($('group').value), {reliable:true});
-  s.seen = Date.now();
-  status('搜尋群組中…（等待主機開機）');
-  c.on('open', () => send(c, {t:'hello', model:s.model, name:$('name').value || 'TG-' + s.model, channel:isTx(s.model) ? $('channel').value : 'floor', muted:s.muted, cc:$('asr').checked}));
-  c.on('data', d => {
-    if (S !== s || s.host !== c || !d) return;
-    s.seen = Date.now();
-    if (d.t === 'roster' && Array.isArray(d.roster)){
-      const first = !s.roster.length;
-      s.roster = d.roster; s.mode = MODES[d.mode] ? d.mode : '1';
-      if (first) status(`配對完成（${isTx(s.model) ? 'SLA' : '接收'}）。`);
-      onRoster();
-    } else if (d.t === 'caption') showCaption(d);
-    else if (d.t === 'reject'){ const why = str(d.why,80); powerOff(); status(why, true); }
-    else if (d.t === 'full') status('發話名額已滿，請稍後再試。', true);
-  });
-  c.on('close', () => { if (S === s && s.host === c) lost(); });
-}
-function lost(){
-  S.host = null; S.roster = []; status('與主機失去連線，重新搜尋中…', true); onRoster();
-}
-function tick(){
-  if (!S) return;
-  if (S.isHost){
-    for (const [id,c] of S.conns) if (Date.now() - c.last > 20000) dropMember(id);
-    broadcast();   // 兼作心跳
-  } else if (S.host && S.host.open){
-    send(S.host, {t:'ping'});
-    if (Date.now() - S.seen > 20000){ S.host.close(); lost(); }
-  } else if (!S.host || Date.now() - S.seen > 8000){
-    if (S.roster.length) lost();
-    join();
-  }
-}
-/* 每位發話者直接把聲音送給群組內其他裝置 */
-function syncCalls(){
-  const ids = new Set(S.roster.map(m => m.id)); ids.delete(S.peer.id);
-  for (const [id,c] of S.out) if (!ids.has(id)){ S.out.delete(id); c.close(); }
-  for (const id of [...S.remote.keys()]) if (!ids.has(id)) dropRemote(id);
-  if (!S.sending || !me() || !outStream()) return;
-  for (const id of ids){
-    const old = S.out.get(id);
-    const state = old && old.peerConnection && old.peerConnection.connectionState;
-    if (old && state !== 'failed' && state !== 'closed') continue;
-    old && old.close();
-    const call = S.peer.call(id, outStream());
-    if (call) S.out.set(id, call);
-  }
-}
-function onRoster(){ syncCalls(); applyMute(); mix(); render(); }
-function sendUpdate(){
-  if (!S) return;
-  if (S.isHost){
-    const m = me(); Object.assign(m, {channel:$('channel').value, muted:S.muted, cc:$('asr').checked}); broadcast();
-  } else {
-    send(S.host, {t:'update', channel:isTx(S.model) ? $('channel').value : 'floor', muted:S.muted, cc:$('asr').checked, name:$('name').value || 'TG-' + S.model});
-    const m = me(); if (m) m.muted = S.muted;
-    applyMute(); render();
-  }
+/* 語音辨識：每台裝置辨識自己的麥克風 */
+function setMic(on){
+  micOn=on&&me.talk;
+  myStream?.getAudioTracks().forEach(t=>t.enabled=micOn);
+  $("mic").textContent=micOn?"關閉麥克風":"開啟麥克風";
+  if(!micOn){rec?.abort();rec=null;return}
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR)return status("此瀏覽器缺少語音辨識，請改用 Chrome，或打字發言");
+  if(rec)return;
+  const r=rec=new SR();
+  r.lang=me.speak;r.continuous=true;
+  r.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++)if(e.results[i].isFinal)say(e.results[i][0].transcript)};
+  r.onerror=e=>{if(!["no-speech","aborted"].includes(e.error)){status("語音辨識錯誤："+e.error);if(e.error==="not-allowed")rec=null}};
+  r.onend=()=>{if(micOn&&rec===r)setTimeout(()=>{if(micOn&&rec===r)r.start()},400)};
+  r.start();
 }
 
-/* ---------- 掃頻 ---------- */
-async function scan(){
-  if (!window.Peer) return status('無法載入 PeerJS，請確認網路連線。', true);
-  cleanIds(); $('scan').disabled = $('power').disabled = true; $('scanList').textContent = '';
-  status('自動掃頻中…');
-  try {
-    if (isTx($('model').value)){          // 發射器：找第一個沒人用的群組
-      let g = +$('group').value;
-      for (let i = 0; i < 30; i++, g = g % 999 + 1){
-        const code = String(g).padStart(3,'0');
-        try { (await newPeer(hostId(code))).destroy(); $('group').value = code; status(`群組 ${code} 可使用，請開機。`); break; }
-        catch (e){ if (e.type !== 'unavailable-id') throw e; }
-        if (i === 29) status('附近群組都在使用中。', true);
-      }
-    } else {                              // 接收器：找正在發射的群組 001–020
-      const p = await newPeer(), found = [];
-      p.on('error', () => {});
-      for (let i = 1; i <= 20; i++){
-        const code = String(i).padStart(3,'0');
-        const c = p.connect(hostId(code), {metadata:{probe:true}});
-        c.on('data', d => d && d.t === 'info' && found.push([code, d]));
-      }
-      await new Promise(r => setTimeout(r, 4000));
-      p.destroy();
-      for (const [code, d] of found.sort()){
-        const b = document.createElement('button');
-        b.textContent = `群組 ${code}｜${(MODES[d.mode] || MODES['1'])[0].slice(0,4)}｜${+d.n} 台`;
-        b.onclick = () => { $('group').value = code; $('scanList').textContent = ''; save(); renderShare(); render(); powerOn(); };
-        $('scanList').append(b);
-      }
-      status(found.length ? '點選要加入的群組。' : '群組 001–020 目前沒有發射器。', !found.length);
-    }
-  } catch (e){ status('掃頻失敗：' + (e.type || e.message), true); }
-  $('scan').disabled = !!S; $('power').disabled = false; save(); renderShare(); render();
+/* 翻譯：優先用瀏覽器內建 Translator，否則用 MyMemory 免費 API */
+const short=l=>l==="zh-TW"?"zh-Hant":l==="zh-CN"?"zh":l.slice(0,2);
+async function translate(text,from,to){
+  if(from===to)return text;
+  if("Translator" in self){
+    try{
+      const key=from+to;
+      if(!translators.has(key))translators.set(key,await Translator.create({sourceLanguage:short(from),targetLanguage:short(to)}));
+      return await translators.get(key).translate(text);
+    }catch(e){}
+  }
+  const code=l=>l.startsWith("zh")?l:l.slice(0,2);
+  const out=[];
+  for(const part of text.match(/[\s\S]{1,150}/g)){
+    const r=await fetch("https://api.mymemory.translated.net/get?q="+encodeURIComponent(part)+"&langpair="+code(from)+"|"+code(to));
+    const j=await r.json();
+    if(Number(j.responseStatus)!==200)throw new Error("quota");
+    out.push(j.responseData.translatedText);
+  }
+  return out.join(" ");
+}
+async function caption(d){
+  const box=document.createElement("div"),head=document.createElement("small"),main=document.createElement("b"),orig=document.createElement("div");
+  box.className="m";head.textContent=d.name+" "+new Date().toLocaleTimeString();
+  main.textContent="翻譯中…";orig.textContent=d.text;
+  box.append(head,main,orig);$("log").append(box);$("log").scrollTop=1e9;
+  const item={head:head.textContent,text:d.text,tr:""};history.push(item);
+  try{item.tr=await translate(d.text,d.lang,$("read").value)}
+  catch(e){item.tr="（翻譯暫時無法使用，請看原文）"}
+  main.textContent=item.tr;$("log").scrollTop=1e9;
 }
 
-/* ---------- 語音辨識 ---------- */
-const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-$('asr').checked = !!SR && !LEGACY;
-const ANDROID = /Android/i.test(navigator.userAgent);
-const IOS_CHROME = /CriOS/.test(navigator.userAgent);
-// 預設採同步模式：麥克風聲音經 WebRTC 傳送，語音辨識另行產生字幕。
-// 不再因 Android 裝置而自動啟用「只傳字幕」；若特定瀏覽器無法並行，使用者可手動切換相容模式。
-if (ANDROID && SR) $('capOnly').checked = false;
-let quiet = 0;   // 有聲音卻沒有辨識結果的累計時間 (0.1 秒)
-let rec = null, testing = false;
-function asrState(msg, err){ $('asrState').textContent = msg; $('asrState').className = 'status' + (err ? ' err' : ''); }
-function stopASR(){ if (rec){ const r = rec; rec = null; r.onend = null; r.abort(); } }
-function syncASR(){
-  const want = !testing && S && $('asr').checked && canSpeak();
-  if (!want) return stopASR();
-  if (rec) return;
-  if (!SR){ $('asr').checked = false; sendUpdate(); return asrState('此裝置不支援語音辨識。請改用電腦或較新手機的 Chrome／Safari 當講者，或手動輸入字幕。', true); }
-  const r = rec = new SR();
-  r.lang = $('spoken').value; r.continuous = !ANDROID; r.interimResults = true;   // Android 逐句辨識較穩定
-  let pending = '';
-  const emit = text => {
-    pending = '';
-    if (!canSpeak()) return;
-    asrState('已送出：' + text);
-    const d = {t:'caption', src:r.lang, text};
-    if (S.isHost) relayCaption(me(), d); else send(S.host, d);
-  };
-  r.onstart = () => asrState('語音辨識啟動，請說話…');
-  r.onresult = e => {
-    quiet = 0;
-    for (let i = e.resultIndex; i < e.results.length; i++){
-      const text = e.results[i][0].transcript.trim();
-      if (!text || !canSpeak()) continue;
-      if (e.results[i].isFinal) emit(text);
-      else { pending = text; asrState('辨識中：' + text); }
-    }
-  };
-  r.onerror = e => {
-    if (['not-allowed','service-not-allowed','language-not-supported','audio-capture'].includes(e.error)){
-      $('asr').checked = false; asrState('語音辨識無法使用（' + e.error + '）。可改用手動輸入字幕。', true); stopASR(); sendUpdate();
-    } else if (e.error === 'network') asrState('語音辨識連不到服務，請檢查網路。', true);
-  };
-  r.onend = () => {
-    if (rec !== r) return;
-    if (pending) emit(pending);   // 部分手機結束時沒有給最終結果
-    rec = null; setTimeout(syncASR, 300);
-  };
-  try { r.start(); } catch { rec = null; }
-}
-
-/* ---------- 翻譯與字幕 ---------- */
-const translators = new Map();
-const within = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
-async function translate(text, from, to){
-  const a = from.slice(0,2), b = to.slice(0,2);
-  if (!to || a === b) return '';
-  const tag = c => c.startsWith('zh') ? 'zh-Hant' : c.slice(0,2);
-  // 裝置端翻譯只在模型已就緒時使用，並設時限，避免一直等待
-  if ('Translator' in self){
-    const opt = {sourceLanguage:tag(from), targetLanguage:tag(to)}, key = tag(from) + '>' + tag(to);
-    try {
-      if (translators.has(key) || await within(Translator.availability(opt), 2000) === 'available'){
-        if (!translators.has(key)) translators.set(key, Translator.create(opt));
-        const tr = await within(translators.get(key), 4000);
-        return await within(tr.translate(text), 5000);
-      }
-    } catch { translators.delete(key); }
-  }
-  const code = c => c.startsWith('zh') ? 'zh-TW' : c.slice(0,2);
-  const res = await within(fetch('https://api.mymemory.translated.net/get?' + 'q=' + encodeURIComponent(text) + '&langpair=' + encodeURIComponent(code(from) + '|' + code(to))), 8000);
-  const j = await res.json();
-  if (+j.responseStatus !== 200) throw new Error('quota');
-  return j.responseData.translatedText;
-}
-async function showCaption(d){
-  if (!S) return;
-  const text = str(d.text,500), src = LANGS.some(l => l[0] === d.src) ? d.src : 'zh-TW', mine = d.from === S.peer.id;
-  const li = document.createElement('li'), head = document.createElement('small'), tr = document.createElement('div'), orig = document.createElement('small');
-  head.textContent = `${new Date().toLocaleTimeString()} ${str(d.name,20)}（${langName(src)}）`;
-  tr.className = 'tr'; tr.textContent = text;
-  li.append(head, tr, orig); $('captions').prepend(li);
-  while ($('captions').children.length > 100) $('captions').lastChild.remove();
-  const row = {head:head.textContent, text, out:''}; transcript.push(row);
-  const to = targetLang();
-  let out = '';
-  try { out = await translate(text, src, to); }
-  catch (e){ orig.textContent = e.message === 'quota' ? '（免費翻譯額度已用完或不支援此語言，顯示原文）' : '（連不到翻譯服務，顯示原文）'; }
-  if (to && to.slice(0,2) === src.slice(0,2)) orig.textContent = '（講者語言與翻譯語言相同，顯示原文）';
-  if (out){ tr.textContent = out; orig.textContent = text; row.out = out; }
-  if ($('tts').checked && !mine && S && window.speechSynthesis){
-    const u = new SpeechSynthesisUtterance(out || text);
-    u.lang = out ? to : src; u.volume = Math.min(1, $('vol').value / 100);
-    speechSynthesis.speak(u);
-  }
-}
-
-/* ---------- 事件 ---------- */
-const dlg = $('manual');
-if (!dlg.showModal) dlg.classList.add('fallback');
-$('manualOpen').onclick = () => { dlg.showModal ? dlg.showModal() : dlg.setAttribute('open',''); dlg.scrollTop = 0; };
-$('manualClose').onclick = () => dlg.close ? dlg.close() : dlg.removeAttribute('open');
-$('manualPrint').onclick = () => print();
-addEventListener('beforeprint', () => document.body.classList.toggle('printing', $('manual').hasAttribute('open')));
-addEventListener('afterprint', () => document.body.classList.remove('printing'));
-$('power').onclick = () => S ? powerOff() : powerOn();
-for (const [id, dir] of [['minus',-1], ['plus',1]]) $(id).onclick = () => {
-  if (S){ $('vol').value = +$('vol').value + dir * 10; applyOutput(); }
-  else { cleanIds(); $('group').value = (+$('group').value - 1 + dir + 999) % 999 + 1; cleanIds(); renderShare(); }
-  save(); render();
+$("host").onclick=()=>start(true);
+$("join").onclick=()=>start(false);
+$("mic").onclick=()=>setMic(!micOn);
+$("play").onclick=()=>{ctx?.resume();audios.forEach(a=>a.play())};
+$("send").onclick=()=>{say($("text").value);$("text").value=""};
+$("text").onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing)$("send").click()};
+$("leave").onclick=()=>{setMic(false);peer?.destroy();location.reload()};
+$("save").onclick=()=>{
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([history.map(h=>h.head+"\n"+h.text+"\n"+h.tr).join("\n\n")],{type:"text/plain;charset=utf-8"}));
+  a.download="逐字稿.txt";a.click();
 };
-$('mute').onclick = () => { S.muted = !S.muted; applyMute(); sendUpdate(); render(); };
-$('talk').onclick = async () => {
-  const s = S, m = me(); if (!m) return;
-  if (m.talking) return send(s.host, {t:'talk', on:false});
-  try { if (!micStream && !$('capOnly').checked) await openInputs(); }
-  catch { return status('需要麥克風權限才能發話。', true); }
-  if (S !== s) return closeInputs();
-  s.sending = true; syncCalls(); send(s.host, {t:'talk', on:true});
-};
-$('model').onchange = () => { refreshModes(); save(); render(); };
-$('scan').onclick = scan;
-for (const k of ['event','group']) $(k).onchange = () => { cleanIds(); save(); renderShare(); render(); };
-for (const k of ['name','mode','spoken','subLang']) $(k).addEventListener('change', save);
-$('subLang').addEventListener('change', render);
-$('spoken').addEventListener('change', () => { stopASR(); syncASR(); });
-$('channel').onchange = () => {
-  if ($('channel').value !== 'floor'){ $('spoken').value = $('channel').value; stopASR(); }
-  save(); sendUpdate(); syncASR();
-};
-for (const k of ['vol','bal','floor','micGain','auxGain','listen']) $(k).addEventListener('input', () => { applyOutput(); mix(); save(); render(); });
-for (const k of ['mic','aux']) $(k).onchange = () => {
-  if (S && micStream) openInputs().catch(e => status('無法開啟音源：' + e.name, true));
-};
-$('asr').onchange = () => { quiet = 0; syncASR(); sendUpdate(); if (!$('asr').checked) asrState(''); render(); };
-$('capOnly').onchange = async () => {
-  stopASR(); quiet = 0;
-  if ($('capOnly').checked){ closeInputs(); $('asr').checked = !!SR; }
-  else if (S && S.sending){
-    try { await openInputs(); } catch { status('無法開啟麥克風。', true); }
-    if (S && LEGACY){ for (const c of S.out.values()) c.close(); S.out.clear(); }
-  }
-  if (S){ syncCalls(); applyMute(); }
-  $('asr').onchange();
-};
-/* 自我測試：逐一記錄辨識事件，判斷卡在哪一步 */
-function selfTest(withMic){
-  if (testing) return;
-  const log = [], t0 = Date.now(), seen = {};
-  let mic = null, r = null;
-  const add = x => { log.push(((Date.now() - t0) / 1000).toFixed(1) + 's ' + x); $('diag').textContent = log.join('\n'); };
-  testing = true; stopASR(); $('test1').disabled = $('test2').disabled = true;
-  add(withMic ? '測試 2：收音同時辨識' : '測試 1：只做語音辨識');
-  add('裝置：' + navigator.userAgent);
-  add('網址：' + location.protocol + '　安全環境：' + window.isSecureContext);
-  add('語音辨識功能：' + (SR ? '有' : '無') + '　語言：' + $('spoken').value + (LEGACY ? '　舊版 iOS 相容模式' : ''));
-  const done = verdict => {
-    add('結論：' + verdict);
-    if (r){ r.onend = r.onerror = r.onresult = null; r.abort(); }
-    mic && mic.getTracks().forEach(t => t.stop());
-    testing = false; $('test1').disabled = $('test2').disabled = false;
-    (S && S.sending && !$('capOnly').checked ? openInputs().then(() => { syncCalls(); applyMute(); }) : Promise.resolve().then(syncASR))
-      .catch(() => status('麥克風重新開啟失敗，請關機再開機。', true));
-  };
-  if (!SR) return done('這個瀏覽器不支援語音辨識，請換電腦版 Chrome／Edge。');
-  if (!withMic) closeInputs();   // 放開麥克風
-  try {
-    // start() 必須直接在按鍵事件中呼叫（Safari 的要求）
-    r = new SR(); r.lang = $('spoken').value; r.interimResults = true; r.continuous = !ANDROID;
-    for (const ev of ['start','audiostart','soundstart','speechstart','nomatch','end'])
-      r['on' + ev] = () => { seen[ev] = true; add('事件 ' + ev); };
-    r.onerror = e => { seen.error = e.error; add('錯誤 ' + e.error + ' ' + (e.message || '')); };
-    r.onresult = e => { seen.result = true; add('辨識到：' + e.results[e.results.length - 1][0].transcript); };
-    r.start();
-  } catch (e){ return done('無法啟動：' + e.message); }
-  if (withMic) navigator.mediaDevices.getUserMedia({audio:true}).then(m => { if (testing){ mic = m; add('麥克風已開啟'); } else m.getTracks().forEach(t => t.stop()); })
-    .catch(e => add('麥克風錯誤 ' + e.name));
-  setTimeout(() => done(
-    seen.result ? (withMic ? '收音和辨識可以同時使用。' : '語音辨識正常。請再按測試 2。')
-    : seen.error === 'not-allowed' || seen.error === 'service-not-allowed' ? '權限或系統服務被拒。請允許麥克風；iPhone 另需開啟 Siri 與聽寫。'
-    : seen.error === 'network' ? '連不到辨識服務，請換網路或換 Chrome／Edge。'
-    : seen.error === 'audio-capture' ? '辨識取不到麥克風。'
-    : !seen.start ? '辨識沒有啟動，這個瀏覽器可能無法使用。'
-    : !seen.speechstart ? '沒有偵測到語音，請確認系統預設麥克風。'
-    : '有聽到聲音但沒有文字，請確認語言設定或換瀏覽器。'), 10000);
-}
-$('test1').onclick = () => selfTest(false);
-$('test2').onclick = () => selfTest(true);
-function sendText(){
-  const text = $('manualText').value.trim(), m = me();
-  if (!text) return;
-  if (!S || !m) return asrState('請先開機並完成配對。', true);
-  if (!isTx(S.model) && !m.talking) return asrState('請先按「我要發話」。', true);
-  if (S.muted) return asrState('目前靜音中，請先開麥再送出。', true);
-  const d = {t:'caption', src:$('spoken').value, text};
-  if (S.isHost) relayCaption(m, d); else send(S.host, d);
-  $('manualText').value = '';
-}
-$('sendText').onclick = sendText;
-$('manualText').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) sendText(); };
-$('unlock').onclick = () => {
-  if (S) for (const r of S.remote.values()) r.el.play();
-  ctx.resume(); $('unlock').hidden = true;
-};
-$('export').onclick = () => {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([transcript.map(r => `${r.head}\n${r.text}${r.out ? '\n→ ' + r.out : ''}\n`).join('\n') || '（尚無字幕）'], {type:'text/plain;charset=utf-8'}));
-  a.download = 'transcript.txt'; a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-};
-addEventListener('pagehide', () => { if (S && !S.isHost) send(S.host, {t:'bye'}); powerOff(); });
-navigator.getBattery && navigator.getBattery().then(b => {
-  const f = () => $('lcdBatt').textContent = '🔋' + Math.round(b.level * 100) + '%';
-  f(); b.onlevelchange = f;
-});
-const samples = new Uint8Array(512);
-setInterval(() => {
-  let v = 0;
-  if (S && canSpeak() && micAnalyser){
-    micAnalyser.getByteTimeDomainData(samples);
-    for (const x of samples) v = Math.max(v, Math.abs(x - 128));
-  }
-  $('vu').style.width = Math.min(100, v * 1.5) + '%';
-  if (rec && v > 12 && ++quiet === 60) asrState('有收到聲音，但辨識不到文字。請確認「我實際說的語言」；手機請勾選「只傳字幕」。', true);
-}, 100);
-
-cleanIds(); refreshModes(); renderShare(); render();
-$('envWarn').hidden = true;
-if (ANDROID && SR) asrState('Android 手機：已預設「只傳字幕」，聽眾看得到譯文但聽不到您的聲音。要傳聲音請取消勾選。');
-if (IOS_CHROME) asrState('iPhone／iPad 的 Chrome 可能無法語音辨識，請改用 Safari。', true);
-if (!window.RTCPeerConnection || !navigator.mediaDevices){
-  $('envWarn').hidden = false;
-  $('envWarn').textContent = location.protocol !== 'https:' ? '請改用 HTTPS 網址開啟，否則無法使用麥克風與連線。'
-    : '此瀏覽器不支援即時語音。iPhone（iOS 14.2 以前）請用 Safari 開啟，不能用 LINE 或 Chrome。';
-}
-if (LEGACY){
-  document.body.classList.add('legacy');
-  for (const id of ['floor','vol','bal','micGain','aux','auxGain','asr']) $(id).disabled = true;
-  status('舊版 iOS 相容模式：音量請用手機側邊按鍵；不支援混音、聲道平衡、外接音源與語音字幕。');
-}
 </script>
 </body>
 </html>
