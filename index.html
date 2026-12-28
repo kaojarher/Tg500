@@ -29,6 +29,8 @@ button{cursor:pointer;font-weight:700}
 <main>
 <h1>掃頻配對系統</h1>
 
+<p id="status" role="status" style="font-weight:700"></p>
+
 <section id="setup">
 <div class="row">
 <label>你的名稱<input id="name" maxlength="20" placeholder="例如：小林"></label>
@@ -57,9 +59,9 @@ button{cursor:pointer;font-weight:700}
 <input id="text" placeholder="也可以打字發言" style="flex:1">
 <button id="send">送出</button>
 </div>
+<div id="live" style="min-height:3.2em;font-size:1.25rem;border-bottom:4px solid var(--air);margin-bottom:8px"></div>
 <div id="log" aria-live="polite"></div>
 </section>
-<p id="status" role="status"></p>
 </main>
 
 <script>
@@ -132,7 +134,7 @@ function accept(conn){
       g.src=ctx.createMediaStreamSource(s);
       for(const o of guests.values())if(o!==g)g.src.connect(o.out);
     });
-    conn.on("data",d=>{if(g.talk&&d&&d.type==="say")publish(g.name,d.lang,d.text)});
+    conn.on("data",d=>{if(g.talk&&d&&d.type==="say")publish(g.name,d.lang,d.text);if(g.talk&&d&&d.type==="interim")relay(g.name,d.text)});
     conn.on("close",()=>{
       g.src?.disconnect();g.call.close();guests.delete(conn.peer);
       audios.get(conn.peer)?.pause();audios.delete(conn.peer);roster();
@@ -151,12 +153,27 @@ function showRoster(list){
     d.textContent=p.name+(p.talk?" 🎙":" 🎧");return d;
   }));
 }
+const lines=new Map();
+function showLive(name,text){
+  if(text)lines.set(name,text);else lines.delete(name);
+  $("live").replaceChildren(...[...lines].map(([n,t])=>{const p=document.createElement("div");p.textContent=n+"："+t;return p}));
+}
+function relay(name,text){
+  const d={type:"interim",name,text:String(text||"").slice(-200)};
+  broadcast(d);showLive(d.name,d.text);
+}
+function interim(text){
+  if(!me.talk)return;
+  if(isHost)relay(me.name,text);
+  else if(hostConn?.open)hostConn.send({type:"interim",text});
+}
 function publish(name,lang,text){
   if(!LANGS[lang]||typeof text!=="string")return;
   const d={type:"caption",name,lang,text:text.slice(0,500)};
   broadcast(d);caption(d);
 }
 function onHostData(d){
+  if(d.type==="interim")showLive(d.name,d.text);
   if(d.type==="caption")caption(d);
   if(d.type==="roster")showRoster(d.list);
   if(d.type==="full")status("頻道收聽人數已滿");
@@ -176,15 +193,23 @@ function setMic(on){
   micOn=on&&me.talk;
   myStream?.getAudioTracks().forEach(t=>t.enabled=micOn);
   $("mic").textContent=micOn?"關閉麥克風":"開啟麥克風";
-  if(!micOn){rec?.abort();rec=null;return}
+  if(!micOn){rec?.abort();rec=null;interim("");return}
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!SR)return status("此瀏覽器缺少語音辨識，請改用 Chrome，或打字發言");
   if(rec)return;
   const r=rec=new SR();
-  r.lang=me.speak;r.continuous=true;
-  r.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++)if(e.results[i].isFinal)say(e.results[i][0].transcript)};
+  r.lang=me.speak;r.continuous=true;r.interimResults=true;
+  r.onaudiostart=()=>status("字幕聆聽中，請說話");
+  r.onresult=e=>{
+    let temp="";
+    for(let i=e.resultIndex;i<e.results.length;i++){
+      const t=e.results[i][0].transcript;
+      if(e.results[i].isFinal)say(t);else temp+=t;
+    }
+    interim(temp);
+  };
   r.onerror=e=>{if(!["no-speech","aborted"].includes(e.error)){status("語音辨識錯誤："+e.error);if(e.error==="not-allowed")rec=null}};
-  r.onend=()=>{if(micOn&&rec===r)setTimeout(()=>{if(micOn&&rec===r)r.start()},400)};
+  r.onend=()=>{interim("");if(micOn&&rec===r)setTimeout(()=>{if(micOn&&rec===r)r.start()},400)};
   r.start();
 }
 
