@@ -34,134 +34,170 @@ onmessage=({data:{id,text,from,targets}})=>chain=chain.then(async()=>{
   }catch(e){postMessage({id,tr,error:e.message});}
 });
 </script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
-// ===== 請填入您的設定 =====
-const CONFIG={apiKey:"",authDomain:"",databaseURL:"",projectId:"",appId:""};
-const ICE=[{urls:"stun:stun.l.google.com:19302"}];   // 需要時加入 TURN
-// ==========================
 const $=id=>document.getElementById(id),LOC={zh:'zh-TW',en:'en-US',ja:'ja-JP',ko:'ko-KR',de:'de-DE'};
-const say=s=>$('status').textContent=s,peers=new Map();
-let room,me,users={},spk={},mode=2,slot=-1,muted=false,mic=null,rec=null,queue=Promise.resolve(),busy=false,mt,seq=0;
-const jobs=new Map(),lines=new Map();
+const say=s=>$('status').textContent=s,PRE='tgguide-';
+let peer,me,host,isHost=false,users={},spk=[],mode=2,slot=-1,muted=false,mic=null,rec=null,busy=false,mt,seq=0;
+const jobs=new Map(),lines=new Map(),conns=new Map(),out=new Map(),audios=new Map();
 
 $('input').value=location.hash.slice(1);
-$('lang').onchange=()=>{room?.child(`users/${me}/lang`).set($('lang').value);rec?.stop();};
-
 async function getMic(){
   try{mic||=(await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})).getAudioTracks()[0];return true;}
   catch{say('無法使用麥克風：請用 HTTPS 開啟並允許麥克風權限');return false;}
 }
-async function login(){
-  if(!CONFIG.databaseURL)throw Error('請先在檔案內填入 Firebase 設定');
-  if(!firebase.apps.length){firebase.initializeApp(CONFIG);await firebase.auth().setPersistence('none');}
-  me=(firebase.auth().currentUser||(await firebase.auth().signInAnonymously()).user).uid;
+function open(id){
+  return new Promise((ok,no)=>{
+    const p=new Peer(id);
+    p.on('open',()=>ok(p));
+    p.on('error',e=>{no(e);if(p===peer)say('連線錯誤：'+e.type);if(e.type==='peer-unavailable')end('找不到群組，請確認代碼');});
+    p.on('disconnected',()=>!p.destroyed&&setTimeout(()=>!p.destroyed&&p.reconnect(),2000));
+    p.on('call',c=>{
+      c.answer();
+      c.on('stream',s=>{
+        const a=audios.get(c.peer)||new Audio();audios.set(c.peer,a);a.srcObject=s;
+        a.play().catch(()=>say('點一下畫面開啟聲音'));
+      });
+    });
+  });
 }
 async function start(create){
-  if(busy||room)return;busy=true;
+  if(busy||peer)return;busy=true;
   try{
     if(create&&!await getMic())return;
-    await login();say('配對中…');
-    const rooms=firebase.database().ref('rooms');let code=$('input').value.trim(),ref;
+    say('配對中…');
+    let code=$('input').value.trim();
     if(create){
-      let ok=false;
-      while(!ok){
-        code=String(100000+Math.floor(Math.random()*900000));ref=rooms.child(code);
-        ok=(await ref.transaction(v=>v?undefined:{mode:create,spk:{s0:me}})).committed;
+      while(!peer){
+        code=String(100000+Math.floor(Math.random()*900000));
+        try{peer=await open(PRE+code);}catch(e){if(e.type!=='unavailable-id')throw e;}
       }
-      await ref.onDisconnect().remove();
+      isHost=true;me=peer.id;mode=create;users={[me]:{lang:$('lang').value}};spk=[me];
+      peer.on('connection',accept);
+      entered(code);sync();
     }else{
       if(!/^\d{6}$/.test(code))return say('請輸入 6 位代碼');
-      ref=rooms.child(code);
-      if(!(await ref.child('mode').get()).exists())return say('找不到群組，請確認代碼');
+      peer=await open();me=peer.id;
+      host=peer.connect(PRE+code,{reliable:true});
+      host.on('open',()=>{entered(code);host.send({t:'hello',lang:$('lang').value});});
+      host.on('data',receive);
+      host.on('close',()=>end('群組已結束'));
     }
-    const r=await ref.child('users').transaction(u=>Object.keys(u||{}).length>=8?undefined:{...u,[me]:{lang:$('lang').value}});
-    if(!r.committed)return say('群組已滿 8 人');
-    room=ref;
-    await room.child('users/'+me).onDisconnect().remove();
-    await room.child('sig/'+me).onDisconnect().remove();
-    watch(code);
-    for(const id in r.snapshot.val())if(id!==me){
-      const {pc}=peer(id);pc.addTransceiver('audio',{direction:'sendrecv'});
-      await pc.setLocalDescription();signal(id,{d:pc.localDescription.toJSON()});
-    }
-  }catch(e){say(e.message);}finally{busy=false;}
+  }catch(e){end('配對失敗：'+(e.type||e.message));}finally{busy=false;}
 }
-function watch(code){
+function entered(code){
   $('code').textContent=code;location.hash=code;say('配對成功');
   for(const id of['join','host2','host3','input'])$(id).hidden=true;
   $('talk').hidden=$('share').hidden=false;
   navigator.wakeLock?.request('screen').catch(()=>{});
-  room.child('mode').on('value',s=>{
-    if(!s.exists()){say('群組已結束');end();return;}
-    mode=s.val();draw();
-  });
-  room.child('users').on('value',s=>{
-    users=s.val()||{};
-    for(const id of peers.keys())if(!users[id])drop(id);
-    draw();
-  });
-  room.child('spk').on('value',s=>{
-    spk=s.val()||{};
-    const i=[0,1,2].find(n=>spk['s'+n]===me)??-1;
-    if(i!==slot){slot=i;muted=false;talking();}
-    draw();
-  });
-  room.child('sig/'+me).on('child_added',s=>{
-    const m=s.val();s.ref.remove();
-    queue=queue.then(()=>receive(m)).catch(e=>say('連線錯誤：'+e.message));
-  });
-  const t=room.child('txt');
-  const q=t.orderByKey().startAt(t.push().key);
-  q.on('child_added',show);q.on('child_changed',show);
 }
-function end(){
-  room?.off();['mode','users','spk','txt','sig/'+me].forEach(p=>room?.child(p).off());
-  room=null;slot=-1;talking();[...peers.keys()].forEach(drop);$('talk').hidden=true;
+function end(msg){
+  const p=peer;peer=host=null;isHost=false;users={};spk=[];slot=-1;conns.clear();
+  talking();calls();audios.forEach(a=>a.srcObject=null);p?.destroy();
+  for(const id of['join','host2','host3','input'])$(id).hidden=false;
+  $('talk').hidden=$('share').hidden=true;say(msg);
 }
-function draw(){
-  const role=slot===0?'HOS':slot>0?'SLA':'收聽';
-  $('info').textContent=`${role}｜${Object.keys(users).length}/8 人｜${mode===3?'三':'雙'}向`;
+// ---- 主講者手機負責管理群組 ----
+function accept(c){
+  c.on('data',m=>{c.seen=Date.now();hostReceive(c.peer,m,c);});
+  c.on('close',()=>leave(c.peer));
 }
-const signal=(to,m)=>room.child('sig/'+to).push({from:me,...m});
-function peer(id){
-  const pc=new RTCPeerConnection({iceServers:ICE}),p={pc,audio:new Audio()};
-  peers.set(id,p);p.audio.autoplay=true;
-  pc.onicecandidate=e=>e.candidate&&room&&signal(id,{c:e.candidate.toJSON()});
-  pc.ontrack=e=>{p.audio.srcObject=new MediaStream([e.track]);p.audio.play().catch(()=>say('點一下畫面開啟聲音'));};
-  pc.onconnectionstatechange=()=>pc.connectionState==='failed'&&say('語音連線失敗，請改用同一 Wi-Fi 或設定 TURN');
-  return p;
+function leave(id){
+  if(!users[id])return;
+  conns.get(id)?.close();conns.delete(id);delete users[id];
+  spk=spk.map(x=>x===id?null:x);sync();
 }
-function drop(id){const p=peers.get(id);if(p){p.pc.close();p.audio.srcObject=null;peers.delete(id);}}
-const live=()=>slot>=0&&!muted?mic:null;
-async function receive({from,d,c}){
-  const p=peers.get(from)||peer(from);
-  if(c)return p.pc.addIceCandidate(c);
-  await p.pc.setRemoteDescription(d);
-  if(d.type==='offer'){
-    const t=p.pc.getTransceivers()[0];t.direction='sendrecv';await t.sender.replaceTrack(live());
-    await p.pc.setLocalDescription();signal(from,{d:p.pc.localDescription.toJSON()});
+function sync(){
+  const m={t:'state',mode,users,spk};
+  conns.forEach(c=>c.send(m));receive(m);
+}
+function hostReceive(id,m,c){
+  if(m.t==='hello'&&!users[id]){
+    if(Object.keys(users).length>=8){c.send({t:'full'});setTimeout(()=>c.close(),500);return;}
+    conns.set(id,c);users[id]={lang:m.lang};return sync();
+  }
+  if(!users[id])return;
+  if(m.t==='lang'){users[id].lang=m.lang;sync();}
+  if(m.t==='talk'&&id!==me){
+    const i=spk.indexOf(id);
+    if(!m.on&&i>0)spk[i]=null;
+    if(m.on&&i<0){
+      const free=[1,2].find(n=>n<mode&&!spk[n]);
+      if(!free)return c.send({t:'busy'});
+      spk[free]=id;
+    }
+    sync();
+  }
+  if(m.t==='text'){
+    const s=spk.indexOf(id);if(s<0)return;
+    const msg={...m,key:id+m.key,slot:s};
+    conns.forEach(x=>x.send(msg));show(msg);
   }
 }
+const toHost=m=>isHost?hostReceive(me,m):host?.open&&host.send(m);
+setInterval(()=>{
+  if(isHost)conns.forEach((c,id)=>{if(Date.now()-c.seen>20000)leave(id);});
+  else toHost({t:'ping'});
+},5000);
+// ---- 所有手機 ----
+function receive(m){
+  if(m.t==='full')return end('群組已滿 8 人');
+  if(m.t==='busy')return say('發話名額已滿');
+  if(m.t==='text')return show(m);
+  ({mode,users,spk}=m);
+  const i=spk.indexOf(me);
+  if(i!==slot){slot=i;muted=false;talking();}
+  calls();
+  $('info').textContent=`${slot===0?'HOS':slot>0?'SLA':'收聽'}｜${Object.keys(users).length}/8 人｜${mode===3?'三':'雙'}向`;
+}
+function calls(){ // 發話者把聲音傳給其他人
+  out.forEach((c,id)=>{if(slot<0||!users[id]){c.close();out.delete(id);}});
+  if(slot<0||!mic)return;
+  for(const id in users)if(id!==me&&!out.has(id))out.set(id,peer.call(id,new MediaStream([mic])));
+}
 function talking(){
-  peers.forEach(p=>p.pc.getTransceivers()[0]?.sender.replaceTrack(live()));
+  if(mic)mic.enabled=!muted;
   $('talk').textContent=slot<0?'發話':muted?'解除靜音':slot===0?'靜音':'靜音／長按結束發話';
   const old=rec;rec=null;old?.stop();
-  if(!live())return;
+  if(slot<0||muted)return;
   translator();
   const R=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!R)return say('此瀏覽器不支援語音轉文字，僅傳送語音');
-  const r=rec=new R();let chain=Promise.resolve();
-  r.continuous=true;r.lang=LOC[$('lang').value];
-  r.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++)if(e.results[i].isFinal){
-    const text=e.results[i][0].transcript.slice(0,500);chain=chain.then(()=>publish(text)).catch(()=>say('字幕傳送失敗'));
-  }};
+  const r=rec=new R();r.continuous=true;r.lang=LOC[$('lang').value];
+  r.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++)if(e.results[i].isFinal)publish(e.results[i][0].transcript.slice(0,500));};
   r.onerror=e=>{if(!['no-speech','aborted'].includes(e.error)){say('字幕辨識錯誤：'+e.error);r.dead=true;}};
   r.onend=()=>setTimeout(()=>{if(rec===r&&!r.dead){r.lang=LOC[$('lang').value];r.start();}},500);
   r.start();
 }
+function publish(text){
+  const from=$('lang').value,key=':'+(++seq),id=seq;
+  const targets=[...new Set(Object.values(users).map(u=>u.lang).filter(l=>l!==from))];
+  toHost({t:'text',key,from,text});
+  if(!targets.length)return;
+  jobs.set(id,tr=>{if(Object.keys(tr).length)toHost({t:'text',key,from,text,tr});});
+  translator().postMessage({id,text,from,targets});
+}
+function show(m){
+  const mine=$('lang').value,t=m.tr?.[mine];
+  let d=lines.get(m.key);
+  if(!d){d=document.createElement('p');lines.set(m.key,d);$('log').prepend(d);}
+  d.textContent=`${m.slot===0?'HOS':'SLA'}：${t||m.text}${!t&&m.from!==mine?'（未翻譯）':''}`;
+}
+$('lang').onchange=()=>{toHost({t:'lang',lang:$('lang').value});rec?.stop();};
+$('join').onclick=()=>start();
+$('host2').onclick=()=>start(2);
+$('host3').onclick=()=>start(3);
+$('share').onclick=()=>navigator.share?navigator.share({url:location.href}).catch(()=>{}):navigator.clipboard.writeText(location.href).then(()=>say('連結已複製'));
+document.body.addEventListener('click',()=>audios.forEach(a=>a.srcObject&&a.play().catch(()=>{})));
+addEventListener('pagehide',()=>peer?.destroy());
+let timer,held=false;
+$('talk').onpointerdown=()=>{held=false;timer=setTimeout(()=>{if(slot>0){held=true;toHost({t:'talk',on:false});}},800);};
+$('talk').onpointerup=$('talk').onpointercancel=()=>clearTimeout(timer);
+$('talk').onclick=async()=>{
+  if(held||!await getMic())return;
+  if(slot<0)return toHost({t:'talk',on:true});
+  muted=!muted;talking();
+};
 function translator(){
   if(mt)return mt;
   mt=new Worker(URL.createObjectURL(new Blob([$('mt').textContent],{type:'text/javascript'})),{type:'module'});
@@ -174,41 +210,4 @@ function translator(){
   mt.postMessage({id:0,text:'',from:'zh',targets:[]});   // 預先下載模型
   return mt;
 }
-async function publish(text){
-  if(!room)return;
-  const from=$('lang').value;
-  const targets=[...new Set(Object.values(users).map(u=>u.lang).filter(l=>l&&l!==from))];
-  const line=room.child('txt').push();
-  await line.set({slot,from,text});   // 原文先送出
-  if(!targets.length)return;
-  const id=++seq;
-  jobs.set(id,tr=>{if(room&&Object.keys(tr).length)line.update({tr});});
-  translator().postMessage({id,text,from,targets});
-}
-function show(s){
-  const m=s.val(),mine=$('lang').value,t=m.tr?.[mine];
-  let d=lines.get(s.key);
-  if(!d){d=document.createElement('p');lines.set(s.key,d);$('log').prepend(d);}
-  d.textContent=`${m.slot===0?'HOS':'SLA'}：${t||m.text}${!t&&m.from!==mine?'（未翻譯）':''}`;
-}
-$('join').onclick=()=>start();
-$('host2').onclick=()=>start(2);
-$('host3').onclick=()=>start(3);
-$('share').onclick=()=>navigator.share?navigator.share({url:location.href}).catch(()=>{}):navigator.clipboard.writeText(location.href).then(()=>say('連結已複製'));
-document.body.addEventListener('click',()=>peers.forEach(p=>p.audio.srcObject&&p.audio.play().catch(()=>{})));
-let timer,held=false;
-$('talk').onpointerdown=()=>{held=false;timer=setTimeout(async()=>{
-  if(slot>0){held=true;const s=room.child('spk/s'+slot);await s.onDisconnect().cancel();await s.remove();}
-},800);};
-$('talk').onpointerup=$('talk').onpointercancel=()=>clearTimeout(timer);
-$('talk').onclick=async()=>{
-  if(held||!room||!await getMic())return;
-  if(slot>=0){muted=!muted;talking();return;}
-  const r=await room.child('spk').transaction(v=>{
-    for(let i=1;i<mode;i++)if(!v?.['s'+i])return{...v,['s'+i]:me};
-  });
-  if(!r.committed)return say('發話名額已滿');
-  const i=[1,2].find(n=>r.snapshot.val()['s'+n]===me);
-  room.child('spk/s'+i).onDisconnect().remove();
-};
 </script></html>
