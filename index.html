@@ -133,6 +133,9 @@ summary{cursor:pointer;font-weight:700;min-height:32px}
     <input type="range" id="auxGain" min="0" max="200" value="80" aria-label="外接音源輸入音量">
     <label class="check"><input type="checkbox" id="asr"> 開啟 AI 語音字幕</label>
     <p class="hint">使用瀏覽器內建語音辨識（建議 Chrome／Edge／Safari），語音可能傳到瀏覽器廠商的伺服器。</p>
+    <p class="status" id="asrState" role="status"></p>
+    <label for="manualText">手動輸入字幕（語音辨識不能用時）</label>
+    <div class="row"><input type="text" id="manualText" maxlength="500" placeholder="輸入文字後按送出"><button id="sendText" style="width:auto;white-space:nowrap">送出</button></div>
   </section>
 
   <section class="card">
@@ -154,6 +157,7 @@ summary{cursor:pointer;font-weight:700;min-height:32px}
     <select id="subLang"></select>
     <label class="check"><input type="checkbox" id="tts"> 朗讀字幕（AI 語音口譯）</label>
     <p class="hint">翻譯優先用 Chrome 裝置端翻譯；不支援時會把字幕文字送到 MyMemory 免費服務（有每日額度），機密內容請勿使用。</p>
+    <p class="status" id="ccState" role="status"></p>
     <ul id="captions"></ul>
     <button id="export" style="margin-top:8px">匯出逐字稿</button>
   </section>
@@ -176,7 +180,7 @@ summary{cursor:pointer;font-weight:700;min-height:32px}
 <div class="bar"><button id="manualClose" autofocus>✕ 關閉</button><button id="manualPrint">列印／另存 PDF</button></div>
 <h1 id="manualTitle">TG-500/501 即時口譯導覽　使用說明</h1>
 <p>高嘉和 DEC 2026 編製</p>
-<h2>一、使用前準備</h2><ul><li>口譯工具與使用說明都在同一個 HTML 檔內，按頁面上方「📖 使用說明」即可開啟。</li><li>手機、平板使用時，請把此 HTML 檔放到 HTTPS 網站（如公司官網、GitHub Pages）。</li><li>每台裝置需能上網；建議使用最新版 Chrome、Edge 或 Safari。</li><li><b>舊款 iPhone（如 iPhone 6，iOS 12）</b>：只能用 Safari；音量用側邊按鍵；不支援原音小聲混音、聲道平衡、外接音源與語音字幕。</li><li>配戴耳機以免回授；第一次開機時請按「允許」使用麥克風。</li><li>使用期間保持頁面在前景、螢幕不鎖定，並接上電源或確認電量。</li></ul><h2>二、選擇機型</h2><div class="t"><table><tr><th>機型</th><th>用途</th><th>可否發話</th></tr><tr><td>TG-501T Plus</td><td>發射器／主機，可設雙向、三向、口譯會議</td><td>可</td></tr><tr><td>TG-501T</td><td>雙向發射器</td><td>可</td></tr><tr><td>TG-500T</td><td>單向發射器（主講一人）</td><td>可</td></tr><tr><td>TG-501R</td><td>雙向接收器</td><td>按鍵後可（單向模式除外）</td></tr><tr><td>TG-500R</td><td>單向接收器</td><td>否，只能收聽</td></tr></table></div><h2>三、快速開始</h2><h3>主講者（主機 HOS）</h3><ol><li>機型選擇發射器，輸入顯示名稱。</li><li>確認「活動代碼」與「群組編號」；不確定是否有人使用時按「自動掃頻」。</li><li>選擇通話模式，按「⏻ 開機」。第一台開機的發射器即為主機 HOS。</li><li>展開頁面下方「邀請聽眾」，讓聽眾掃描 QR Code。</li></ol><h3>其他講者／口譯員（SLA）</h3><ol><li>輸入與主機相同的活動代碼與群組編號。</li><li>選擇發射器機型後開機，螢幕顯示 SLA。</li></ol><h3>聽眾</h3><ol><li>掃描 QR Code（自動帶入代碼與群組，並選好 TG-501R）；不需發話者可改選 TG-500R。</li><li>按「⏻ 開機」，看到「配對完成」即可收聽。</li><li>聽不到聲音時，按「點一下啟用聲音」。</li><li>也可按「自動掃頻」列出群組 001–020 中正在使用的群組，點選加入（活動代碼須相同）。</li></ol><h2>四、通話模式</h2><div class="t"><table><tr><th>模式</th><th>同時發話名額（含主機）</th></tr><tr><td>單向</td><td>1</td></tr><tr><td>雙向</td><td>2</td></tr><tr><td>三向</td><td>3</td></tr><tr><td>口譯會議（網頁版延伸功能）</td><td>8</td></tr></table></div><ul><li>模式由主機決定，開機前設定；要更改請先關機。</li><li>501T、501T Plus 加入後即佔一個名額（靜音時也算）；501R 只在發話時佔用。</li><li>名額已滿時，新的發射器無法加入，501R 需等他人結束發話。</li><li>主機關機後群組暫停；主機重新開機，其他裝置會自動重新搜尋連線。</li></ul><h2>五、多語言同步口譯</h2><ol><li>主機機型選 TG-501T Plus，模式選「口譯會議」。</li><li>主講者：發送頻道選「原音」。</li><li>口譯員：發送頻道選自己的目標語言（如 English 口譯頻道），<b>收聽頻道選「原音」</b>，避免聽到其他口譯員。</li><li>聽眾：收聽頻道選自己的語言；「原音混音量」可調整同時聽到的現場聲音。</li><li>所選頻道暫時沒有口譯員發話時，會改播原音。</li></ol><h2>六、按鍵與螢幕</h2><div class="t"><table><tr><th>項目</th><th>說明</th></tr><tr><td>＋／−</td><td>關機時選群組；開機後調音量</td></tr><tr><td>靜音鍵</td><td>發射器開機後出現，可切換靜音／發話</td></tr><tr><td>我要發話</td><td>TG-501R 專用，按一下開始，再按一下結束</td></tr><tr><td>HOS／SLA／RX</td><td>主機／其他發射器／接收器</td></tr><tr><td>▮▮▮ n 台</td><td>群組內目前裝置數</td></tr><tr><td>橫條</td><td>自己麥克風的音量</td></tr><tr><td>左右聲道平衡</td><td>調整左右耳音量比例</td></tr><tr><td>音源 1／音源 2</td><td>麥克風與外接音源（混音器、播放器），可分別調音量</td></tr></table></div><h2>七、AI 字幕與翻譯</h2><ol><li>發射器端：選「我實際說的語言」，勾選「開啟 AI 語音字幕」。</li><li>收聽端：在「翻譯成」選擇語言；勾選「朗讀字幕」可聽合成語音。</li><li>按「匯出逐字稿」下載本次收到的字幕。</li></ol><ul><li>辨識與翻譯結果可能有誤，重要內容請以真人口譯為準。</li><li>語音與文字可能傳送到第三方服務；免費翻譯服務有每日額度。</li><li>TG-501R 發話不會產生字幕。</li></ul><h2>八、常見問題</h2><div class="t"><table><tr><th>狀況</th><th>處理方式</th></tr><tr><td>一直顯示「搜尋群組中」</td><td>確認活動代碼、群組一致且主機已開機；改用另一個網路（如手機行動網路）再試</td></tr><tr><td>配對完成但沒有聲音</td><td>檢查音量、收聽頻道、講者是否靜音；按「啟用聲音」</td></tr><tr><td>無法使用麥克風</td><td>確認網址為 HTTPS，並在瀏覽器網站設定中允許麥克風</td></tr><tr><td>顯示「發話名額已滿」</td><td>請他人結束發話，或由主機關機改用名額較多的模式</td></tr><tr><td>發射器開機後是 SLA 而非 HOS</td><td>該群組已有主機；如非自己的活動，請關機後自動掃頻</td></tr><tr><td>回授、嘯叫</td><td>配戴耳機，裝置之間保持距離</td></tr></table></div><h2>九、注意事項</h2><ul><li>知道活動代碼與群組編號的人都能加入收聽，機密會議不建議使用。</li><li>大型場次請先以實際人數與場地網路彩排；人數多時發話端的上傳頻寬會不足。</li><li>本工具為網路版，不能與 TG-500/501 實體無線設備互通。</li></ul><p style="text-align:right;color:var(--sub)">高嘉和 DEC 2026 編製</p>
+<h2>一、使用前準備</h2><ul><li>口譯工具與使用說明都在同一個 HTML 檔內，按頁面上方「📖 使用說明」即可開啟。</li><li>手機、平板使用時，請把此 HTML 檔放到 HTTPS 網站（如公司官網、GitHub Pages）。</li><li>每台裝置需能上網；建議使用最新版 Chrome、Edge 或 Safari。</li><li><b>舊款 iPhone（如 iPhone 6，iOS 12）</b>：只能用 Safari；音量用側邊按鍵；不支援原音小聲混音、聲道平衡、外接音源與語音字幕。</li><li>配戴耳機以免回授；第一次開機時請按「允許」使用麥克風。</li><li>使用期間保持頁面在前景、螢幕不鎖定，並接上電源或確認電量。</li></ul><h2>二、選擇機型</h2><div class="t"><table><tr><th>機型</th><th>用途</th><th>可否發話</th></tr><tr><td>TG-501T Plus</td><td>發射器／主機，可設雙向、三向、口譯會議</td><td>可</td></tr><tr><td>TG-501T</td><td>雙向發射器</td><td>可</td></tr><tr><td>TG-500T</td><td>單向發射器（主講一人）</td><td>可</td></tr><tr><td>TG-501R</td><td>雙向接收器</td><td>按鍵後可（單向模式除外）</td></tr><tr><td>TG-500R</td><td>單向接收器</td><td>否，只能收聽</td></tr></table></div><h2>三、快速開始</h2><h3>主講者（主機 HOS）</h3><ol><li>機型選擇發射器，輸入顯示名稱。</li><li>確認「活動代碼」與「群組編號」；不確定是否有人使用時按「自動掃頻」。</li><li>選擇通話模式，按「⏻ 開機」。第一台開機的發射器即為主機 HOS。</li><li>展開頁面下方「邀請聽眾」，讓聽眾掃描 QR Code。</li></ol><h3>其他講者／口譯員（SLA）</h3><ol><li>輸入與主機相同的活動代碼與群組編號。</li><li>選擇發射器機型後開機，螢幕顯示 SLA。</li></ol><h3>聽眾</h3><ol><li>掃描 QR Code（自動帶入代碼與群組，並選好 TG-501R）；不需發話者可改選 TG-500R。</li><li>按「⏻ 開機」，看到「配對完成」即可收聽。</li><li>聽不到聲音時，按「點一下啟用聲音」。</li><li>也可按「自動掃頻」列出群組 001–020 中正在使用的群組，點選加入（活動代碼須相同）。</li></ol><h2>四、通話模式</h2><div class="t"><table><tr><th>模式</th><th>同時發話名額（含主機）</th></tr><tr><td>單向</td><td>1</td></tr><tr><td>雙向</td><td>2</td></tr><tr><td>三向</td><td>3</td></tr><tr><td>口譯會議（網頁版延伸功能）</td><td>8</td></tr></table></div><ul><li>模式由主機決定，開機前設定；要更改請先關機。</li><li>501T、501T Plus 加入後即佔一個名額（靜音時也算）；501R 只在發話時佔用。</li><li>名額已滿時，新的發射器無法加入，501R 需等他人結束發話。</li><li>主機關機後群組暫停；主機重新開機，其他裝置會自動重新搜尋連線。</li></ul><h2>五、多語言同步口譯</h2><ol><li>主機機型選 TG-501T Plus，模式選「口譯會議」。</li><li>主講者：發送頻道選「原音」。</li><li>口譯員：發送頻道選自己的目標語言（如 English 口譯頻道），<b>收聽頻道選「原音」</b>，避免聽到其他口譯員。</li><li>聽眾：收聽頻道選自己的語言；「原音混音量」可調整同時聽到的現場聲音。</li><li>所選頻道暫時沒有口譯員發話時，會改播原音。</li></ol><h2>六、按鍵與螢幕</h2><div class="t"><table><tr><th>項目</th><th>說明</th></tr><tr><td>＋／−</td><td>關機時選群組；開機後調音量</td></tr><tr><td>靜音鍵</td><td>發射器開機後出現，可切換靜音／發話</td></tr><tr><td>我要發話</td><td>TG-501R 專用，按一下開始，再按一下結束</td></tr><tr><td>HOS／SLA／RX</td><td>主機／其他發射器／接收器</td></tr><tr><td>▮▮▮ n 台</td><td>群組內目前裝置數</td></tr><tr><td>橫條</td><td>自己麥克風的音量</td></tr><tr><td>左右聲道平衡</td><td>調整左右耳音量比例</td></tr><tr><td>音源 1／音源 2</td><td>麥克風與外接音源（混音器、播放器），可分別調音量</td></tr></table></div><h2>七、AI 字幕與翻譯</h2><ol><li>發射器端：選「我實際說的語言」，勾選「開啟 AI 語音字幕」。</li><li>收聽端：在「翻譯成」選擇語言；勾選「朗讀字幕」可聽合成語音。</li><li>按「匯出逐字稿」下載本次收到的字幕。</li><li>講者裝置不支援語音辨識時，可在「手動輸入字幕」打字送出。</li><li>看不到譯文時：確認講者已勾選字幕（或有手動送出），且聽眾的「翻譯成」已選擇與講者不同的語言。</li></ol><ul><li>辨識與翻譯結果可能有誤，重要內容請以真人口譯為準。</li><li>語音與文字可能傳送到第三方服務；免費翻譯服務有每日額度。</li><li>TG-501R 發話不會產生字幕。</li></ul><h2>八、常見問題</h2><div class="t"><table><tr><th>狀況</th><th>處理方式</th></tr><tr><td>一直顯示「搜尋群組中」</td><td>確認活動代碼、群組一致且主機已開機；改用另一個網路（如手機行動網路）再試</td></tr><tr><td>配對完成但沒有聲音</td><td>檢查音量、收聽頻道、講者是否靜音；按「啟用聲音」</td></tr><tr><td>無法使用麥克風</td><td>確認網址為 HTTPS，並在瀏覽器網站設定中允許麥克風</td></tr><tr><td>顯示「發話名額已滿」</td><td>請他人結束發話，或由主機關機改用名額較多的模式</td></tr><tr><td>發射器開機後是 SLA 而非 HOS</td><td>該群組已有主機；如非自己的活動，請關機後自動掃頻</td></tr><tr><td>回授、嘯叫</td><td>配戴耳機，裝置之間保持距離</td></tr></table></div><h2>九、注意事項</h2><ul><li>知道活動代碼與群組編號的人都能加入收聽，機密會議不建議使用。</li><li>大型場次請先以實際人數與場地網路彩排；人數多時發話端的上傳頻寬會不足。</li><li>本工具為網路版，不能與 TG-500/501 實體無線設備互通。</li></ul><p style="text-align:right;color:var(--sub)">高嘉和 DEC 2026 編製</p>
 </dialog>
 
 <!-- 開源函式庫（已內嵌）：PeerJS 1.5.5 (MIT, © Michelle Bu, Eric Zhang)，以 esbuild 轉譯為 ES2019 語法，內含 webrtc-adapter (BSD-3-Clause)；QRCode.js (MIT, © davidshimjs) -->
@@ -284,7 +288,7 @@ function refreshModes(){
   if (list.includes(keep)) $('mode').value = keep;
 }
 function renderShare(){
-  const url = location.href.split('#')[0] + '#' + new URLSearchParams({e:$('event').value, g:$('group').value, r:'rx'});
+  const url = location.href.split('#')[0] + '#' + 'e=' + encodeURIComponent($('event').value) + '&g=' + encodeURIComponent($('group').value) + '&r=rx';
   $('share').textContent = location.protocol === 'file:'
     ? '目前是本機檔案，手機無法掃碼開啟。請把此 HTML 放到 HTTPS 網站（如 GitHub Pages、公司官網）後再分享。' : url;
   $('qr').textContent = '';
@@ -317,6 +321,10 @@ function render(){
     $('talk').className = on ? 'live' : '';
     $('talk').disabled = !m || S.mode === '1';
   }
+  const speakers = S ? S.roster.filter(m => isTx(m.model)) : [];
+  $('ccState').textContent = !S || !S.roster.length ? '開機並配對後才會收到字幕。'
+    : !speakers.some(m => m.cc) ? '目前沒有講者開啟 AI 語音字幕。請講者在「發射設定」勾選，或手動輸入字幕。'
+    : !$('subLang').value ? '講者已開啟字幕。要看譯文，請在上方「翻譯成」選語言。' : '講者已開啟字幕，說完一句後顯示譯文。';
   const ul = $('members'); ul.textContent = '';
   for (const m of (S ? S.roster : [])){
     const li = document.createElement('li'), a = document.createElement('b'), b = document.createElement('span');
@@ -479,7 +487,7 @@ function powerOff(){
 }
 function selfEntry(role){
   return {id:S.peer.id, role, model:S.model, name:$('name').value || 'TG-' + S.model, channel:isTx(S.model) ? $('channel').value : 'floor',
-          muted:S.muted, talking:false};
+          muted:S.muted, talking:false, cc:$('asr').checked};
 }
 const str = (v, n) => String(v == null ? '' : v).slice(0, n);
 const validChannel = c => c === 'floor' || LANGS.some(l => l[0] === c) ? c : 'floor';
@@ -502,12 +510,12 @@ function onMember(conn){
       }
       conn.last = Date.now(); s.conns.set(conn.peer, conn);
       s.roster.push({id:conn.peer, model, role:isTx(model) ? 'SLA' : 'RX', name:str(d.name,20),
-                     channel:isTx(model) ? validChannel(d.channel) : 'floor', muted:!!d.muted, talking:false});
+                     channel:isTx(model) ? validChannel(d.channel) : 'floor', muted:!!d.muted, talking:false, cc:!!d.cc});
       return broadcast();
     }
     if (!m) return;
     conn.last = Date.now();
-    if (d.t === 'update'){ m.channel = isTx(m.model) ? validChannel(d.channel) : 'floor'; m.muted = !!d.muted; m.name = str(d.name,20); broadcast(); }
+    if (d.t === 'update'){ m.channel = isTx(m.model) ? validChannel(d.channel) : 'floor'; m.muted = !!d.muted; m.cc = !!d.cc; m.name = str(d.name,20); broadcast(); }
     else if (d.t === 'talk') grantTalk(m, !!d.on, conn);
     else if (d.t === 'caption' && (isTx(m.model) || m.talking) && !m.muted) relayCaption(m, d);
     else if (d.t === 'bye') dropMember(conn.peer);
@@ -544,7 +552,7 @@ function join(){
   const c = s.host = s.peer.connect(hostId($('group').value), {reliable:true});
   s.seen = Date.now();
   status('搜尋群組中…（等待主機開機）');
-  c.on('open', () => send(c, {t:'hello', model:s.model, name:$('name').value || 'TG-' + s.model, channel:isTx(s.model) ? $('channel').value : 'floor', muted:s.muted}));
+  c.on('open', () => send(c, {t:'hello', model:s.model, name:$('name').value || 'TG-' + s.model, channel:isTx(s.model) ? $('channel').value : 'floor', muted:s.muted, cc:$('asr').checked}));
   c.on('data', d => {
     if (S !== s || s.host !== c || !d) return;
     s.seen = Date.now();
@@ -594,9 +602,9 @@ function onRoster(){ syncCalls(); applyMute(); mix(); render(); }
 function sendUpdate(){
   if (!S) return;
   if (S.isHost){
-    const m = me(); Object.assign(m, {channel:$('channel').value, muted:S.muted}); broadcast();
+    const m = me(); Object.assign(m, {channel:$('channel').value, muted:S.muted, cc:$('asr').checked}); broadcast();
   } else {
-    send(S.host, {t:'update', channel:isTx(S.model) ? $('channel').value : 'floor', muted:S.muted, name:$('name').value || 'TG-' + S.model});
+    send(S.host, {t:'update', channel:isTx(S.model) ? $('channel').value : 'floor', muted:S.muted, cc:$('asr').checked, name:$('name').value || 'TG-' + S.model});
     const m = me(); if (m) m.muted = S.muted;
     applyMute(); render();
   }
@@ -641,26 +649,30 @@ async function scan(){
 /* ---------- 語音辨識 ---------- */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null;
+function asrState(msg, err){ $('asrState').textContent = msg; $('asrState').className = 'status' + (err ? ' err' : ''); }
 function stopASR(){ if (rec){ const r = rec; rec = null; r.onend = null; r.abort(); } }
 function syncASR(){
   const want = S && $('asr').checked && canSpeak();
   if (!want) return stopASR();
   if (rec) return;
-  if (!SR){ $('asr').checked = false; return status('此瀏覽器不支援語音辨識，聲音傳輸不受影響。', true); }
+  if (!SR){ $('asr').checked = false; sendUpdate(); return asrState('此裝置不支援語音辨識。請改用電腦或較新手機的 Chrome／Safari 當講者，或手動輸入字幕。', true); }
   const r = rec = new SR();
-  r.lang = $('spoken').value; r.continuous = true; r.interimResults = false;
+  r.lang = $('spoken').value; r.continuous = true; r.interimResults = true;
+  r.onstart = () => asrState('語音辨識啟動，請說話…');
   r.onresult = e => {
     for (let i = e.resultIndex; i < e.results.length; i++){
       const text = e.results[i][0].transcript.trim();
-      if (!e.results[i].isFinal || !text || !canSpeak()) continue;
+      if (!text || !canSpeak()) continue;
+      asrState((e.results[i].isFinal ? '已送出：' : '辨識中：') + text);
+      if (!e.results[i].isFinal) continue;
       const d = {t:'caption', src:r.lang, text};
       if (S.isHost) relayCaption(me(), d); else send(S.host, d);
     }
   };
   r.onerror = e => {
     if (['not-allowed','service-not-allowed','language-not-supported','audio-capture'].includes(e.error)){
-      $('asr').checked = false; status('字幕辨識無法使用：' + e.error, true); stopASR();
-    }
+      $('asr').checked = false; asrState('語音辨識無法使用（' + e.error + '）。可改用手動輸入字幕。', true); stopASR(); sendUpdate();
+    } else if (e.error === 'network') asrState('語音辨識連不到服務，請檢查網路。', true);
   };
   r.onend = () => { if (rec === r){ rec = null; setTimeout(syncASR, 500); } };
   try { r.start(); } catch { rec = null; }
@@ -668,19 +680,24 @@ function syncASR(){
 
 /* ---------- 翻譯與字幕 ---------- */
 const translators = new Map();
+const within = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
 async function translate(text, from, to){
   const a = from.slice(0,2), b = to.slice(0,2);
   if (!to || a === b) return '';
   const tag = c => c.startsWith('zh') ? 'zh-Hant' : c.slice(0,2);
+  // 裝置端翻譯只在模型已就緒時使用，並設時限，避免一直等待
   if ('Translator' in self){
+    const opt = {sourceLanguage:tag(from), targetLanguage:tag(to)}, key = tag(from) + '>' + tag(to);
     try {
-      const key = tag(from) + '>' + tag(to);
-      if (!translators.has(key)) translators.set(key, Translator.create({sourceLanguage:tag(from), targetLanguage:tag(to)}));
-      return await (await translators.get(key)).translate(text);
-    } catch { translators.delete(tag(from) + '>' + tag(to)); }
+      if (translators.has(key) || await within(Translator.availability(opt), 2000) === 'available'){
+        if (!translators.has(key)) translators.set(key, Translator.create(opt));
+        const tr = await within(translators.get(key), 4000);
+        return await within(tr.translate(text), 5000);
+      }
+    } catch { translators.delete(key); }
   }
   const code = c => c.startsWith('zh') ? 'zh-TW' : c.slice(0,2);
-  const res = await fetch('https://api.mymemory.translated.net/get?' + new URLSearchParams({q:text, langpair:code(from) + '|' + code(to)}));
+  const res = await within(fetch('https://api.mymemory.translated.net/get?' + 'q=' + encodeURIComponent(text) + '&langpair=' + encodeURIComponent(code(from) + '|' + code(to))), 8000);
   const j = await res.json();
   if (+j.responseStatus !== 200) throw new Error('quota');
   return j.responseData.translatedText;
@@ -697,7 +714,8 @@ async function showCaption(d){
   const to = $('subLang').value;
   let out = '';
   try { out = await translate(text, src, to); }
-  catch { orig.textContent = '（翻譯服務暫時無法使用，顯示原文）'; }
+  catch (e){ orig.textContent = e.message === 'quota' ? '（免費翻譯額度已用完或不支援此語言，顯示原文）' : '（連不到翻譯服務，顯示原文）'; }
+  if (to && to.slice(0,2) === src.slice(0,2)) orig.textContent = '（講者語言與翻譯語言相同，顯示原文）';
   if (out){ tr.textContent = out; orig.textContent = text; row.out = out; }
   if ($('tts').checked && !mine && S && window.speechSynthesis){
     const u = new SpeechSynthesisUtterance(out || text);
@@ -733,6 +751,7 @@ $('model').onchange = () => { refreshModes(); save(); render(); };
 $('scan').onclick = scan;
 for (const k of ['event','group']) $(k).onchange = () => { cleanIds(); save(); renderShare(); render(); };
 for (const k of ['name','mode','spoken','subLang']) $(k).addEventListener('change', save);
+$('subLang').addEventListener('change', render);
 $('spoken').addEventListener('change', () => { stopASR(); syncASR(); });
 $('channel').onchange = () => {
   if ($('channel').value !== 'floor'){ $('spoken').value = $('channel').value; stopASR(); }
@@ -742,7 +761,18 @@ for (const k of ['vol','bal','floor','micGain','auxGain','listen']) $(k).addEven
 for (const k of ['mic','aux']) $(k).onchange = () => {
   if (S && micStream) openInputs().catch(e => status('無法開啟音源：' + e.name, true));
 };
-$('asr').onchange = syncASR;
+$('asr').onchange = () => { syncASR(); sendUpdate(); if (!$('asr').checked) asrState(''); render(); };
+function sendText(){
+  const text = $('manualText').value.trim(), m = me();
+  if (!text) return;
+  if (!S || !m || !isTx(S.model)) return asrState('請先開機並完成配對。', true);
+  if (S.muted) return asrState('目前靜音中，請先開麥再送出。', true);
+  const d = {t:'caption', src:$('spoken').value, text};
+  if (S.isHost) relayCaption(m, d); else send(S.host, d);
+  $('manualText').value = '';
+}
+$('sendText').onclick = sendText;
+$('manualText').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) sendText(); };
 $('unlock').onclick = () => {
   if (S) for (const r of S.remote.values()) r.el.play();
   ctx.resume(); $('unlock').hidden = true;
